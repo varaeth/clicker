@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#10191b" />
+    <title>Murder, She Clicked — Prototype</title>
+  </head>
+  <body>
+    <main>
+      <header><span class="eyebrow">A POINT-AND-CLICK SURVIVAL PROTOTYPE</span><h1>Murder, She Clicked<span>.</span></h1></header>
+      <section id="arena" aria-label="Graveyard shooting game">
+        <div id="game" aria-label="Aim with the mouse and left click approaching zombies"></div>
+        <div id="hud" hidden><div><span class="label">HEALTH</span><strong id="health">100 / 100</strong><div class="health-track"><div id="health-fill"></div></div></div><div class="score"><span class="label">SCORE</span><strong id="score">0</strong></div></div>
+        <div id="overlay"><div class="panel"><span class="eyebrow" id="panel-label">THE GRAVEYARD · PHASE 1</span><h2 id="panel-title">Keep the dead<br />at a distance.</h2><p id="panel-copy">Aim with your mouse. Left click to shoot.<br />Two hits stop a walker. Don’t let them reach you.</p><button id="play" type="button" disabled>Play <span aria-hidden="true">↗</span></button><p class="small">One pistol. Unlimited ammunition. How long can you last?</p></div></div>
+        <div id="combat-info" hidden><span>PISTOL <b>∞</b></span><span id="shot-status" aria-live="off">Ready · left click to fire</span></div>
+      </section>
+      <footer><span>Mouse to aim <i>·</i> Left click to fire</span><span>PHASE 01 <i>/</i> PLAYABLE PROTOTYPE</span></footer>
+      <p id="announcement" class="sr-only" aria-live="polite"></p>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

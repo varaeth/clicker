@@ -1,0 +1,6 @@
+nodeLinker: hoisted
+storeDir: .pnpm-store
+enableGlobalVirtualStore: false
+packageImportMethod: copy
+allowBuilds:
+  esbuild: false
