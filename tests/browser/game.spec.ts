@@ -33,7 +33,7 @@ test('mouse-only combat works at desktop and resized resolutions in the producti
   await page.clock.runFor(22_000);
   await expect(page.getByRole('button', { name: 'Play Again' })).toBeVisible();
   await expect(page.locator('#health')).toHaveText('0 / 100');
-  await expect(page.locator('#panel-copy')).toContainText('Walkers killed: 2');
+  await expect(page.locator('#panel-copy')).toContainText('Enemies killed: 2');
   await shootAt(page, 640, 300);
   await expect(page.locator('#score')).toHaveText('200');
   for (let restart = 0; restart < 3; restart++) {
@@ -47,7 +47,7 @@ test('mouse-only combat works at desktop and resized resolutions in the producti
     await expect(page.locator('#score')).toHaveText('100');
     await page.clock.runFor(22_000);
     await expect(page.getByRole('button', { name: 'Play Again' })).toBeVisible();
-    await expect(page.locator('#panel-copy')).toContainText('Walkers killed: 1');
+    await expect(page.locator('#panel-copy')).toContainText('Enemies killed: 1');
   }
   await page.screenshot({ path: 'test-results/game-over.png' });
   await page.reload();

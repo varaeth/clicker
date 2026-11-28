@@ -1,0 +1,41 @@
+export type EnemyType = 'walker' | 'runner' | 'armoured' | 'bloated' | 'brute';
+export type WeaponId = 'pistol' | 'shotgun' | 'machinegun';
+
+export interface EnemyDefinition {
+  name: string; maxHealth: number; approachSpeed: number; attackDamage: number;
+  attackInterval: number; score: number; size: number; color: number;
+  hitbox: { width: number; height: number }; explosion?: { radius: number; damage: number };
+}
+
+export const ENEMIES: Record<EnemyType, EnemyDefinition> = {
+  walker: { name: 'Walker', maxHealth: 2, approachSpeed: 0.085, attackDamage: 10,
+    attackInterval: 1.2, score: 100, size: 1, color: 0x89a87a, hitbox: { width: 104, height: 176 } },
+  runner: { name: 'Runner', maxHealth: 1, approachSpeed: 0.16, attackDamage: 8,
+    attackInterval: 0.9, score: 125, size: 0.85, color: 0xcb9e73, hitbox: { width: 104, height: 176 } },
+  armoured: { name: 'Armoured', maxHealth: 4, approachSpeed: 0.065, attackDamage: 12,
+    attackInterval: 1.4, score: 200, size: 1.1, color: 0x9cabb2, hitbox: { width: 104, height: 176 } },
+  bloated: { name: 'Bloated', maxHealth: 2, approachSpeed: 0.07, attackDamage: 12,
+    attackInterval: 1.5, score: 175, size: 1.15, color: 0xb8bb63, hitbox: { width: 120, height: 176 },
+    explosion: { radius: 170, damage: 3 } },
+  brute: { name: 'Brute', maxHealth: 15, approachSpeed: 0.055, attackDamage: 22,
+    attackInterval: 1.8, score: 500, size: 1.35, color: 0xb28b8b, hitbox: { width: 120, height: 176 } },
+};
+
+export interface WeaponDefinition {
+  name: string; damage: number; cooldown: number; magazine: number; reload: number;
+  automatic: boolean; pellets: readonly number[]; shake: number;
+}
+
+export const WEAPONS: Record<WeaponId, WeaponDefinition> = {
+  pistol: { name: 'Pistol', damage: 1, cooldown: 0.18, magazine: 12, reload: 1.1,
+    automatic: false, pellets: [0], shake: 0.001 },
+  shotgun: { name: 'Shotgun', damage: 1, cooldown: 0.65, magazine: 6, reload: 1.7,
+    automatic: false, pellets: [-60, -30, 0, 30, 60], shake: 0.003 },
+  machinegun: { name: 'Machine gun', damage: 1, cooldown: 0.095, magazine: 30, reload: 1.5,
+    automatic: true, pellets: [0], shake: 0.0008 },
+};
+
+// A repeating mixed roster, with a gentle opening. No waves or difficulty scaling.
+export const SPAWN_ROSTER: readonly EnemyType[] = [
+  'walker', 'walker', 'runner', 'bloated', 'armoured', 'walker', 'runner', 'bloated', 'brute',
+];

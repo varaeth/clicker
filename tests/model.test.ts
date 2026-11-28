@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { containsPoint, projectEnemy, RULES, Session, WALKER, type Enemy } from '../src/game/model';
 
-const walker = (id = 1, distance = 0.5): Enemy => ({ id, lane: 0, distance, health: 2, attackIn: 0 });
+const walker = (id = 1, distance = 0.5): Enemy => ({ id, type: 'walker', lane: 0, distance, health: 2, attackIn: 0 });
 const advance = (session: Session, seconds: number, dt = 0.05) => {
   for (let i = 0; i < Math.round(seconds / dt); i++) session.update(dt);
 };

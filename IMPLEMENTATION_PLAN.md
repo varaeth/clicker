@@ -482,25 +482,27 @@ Implement:
 
 **Acceptance criteria:** The player can open the game, shoot approaching enemies, lose health, die and restart using only the mouse.
 
-**Completed 28 November 2026:** Phase 1 implemented with generated graphics and a mouse-only play/restart flow. Strict TypeScript checks, 10 Vitest tests, the Vite production build, and a production-build Playwright test in Microsoft Edge pass. Browser coverage includes shooting, resized aiming, incoming damage, death, three restarts, refresh, and asset/runtime errors. See README.md for local setup, validation commands and remaining limitations. All later phases remain deferred.
+**Completed 28 November 2026:** Phase 1 implemented with generated graphics and a mouse-only play/restart flow. Strict TypeScript checks, 10 Vitest tests, the Vite production build, and a production-build Playwright test in Microsoft Edge passed at completion. Browser coverage includes shooting, resized aiming, incoming damage, death, three restarts, refresh, and asset/runtime errors. See README.md for current setup, validation commands and remaining limitations.
 
 ### Phase 2 — Combat satisfaction
 
 Implement:
 
-- [ ] Enemy hit reactions.
-- [ ] Death animations.
-- [ ] Blood particles.
-- [ ] Gunshot and impact sounds.
-- [ ] Muzzle flashes.
-- [ ] Automatic reloading.
-- [ ] Shotgun.
-- [ ] Machine gun.
-- [ ] Additional enemy types.
-- [ ] Explosive enemies.
-- [ ] Optional screen shake.
+- [x] Enemy hit reactions.
+- [x] Death animations.
+- [x] Blood particles.
+- [x] Gunshot and impact sounds.
+- [x] Muzzle flashes.
+- [x] Automatic reloading.
+- [x] Shotgun.
+- [x] Machine gun.
+- [x] Additional enemy types.
+- [x] Explosive enemies.
+- [x] Optional screen shake.
 
 **Acceptance criteria:** Combat feels responsive, visually satisfying and meaningfully different between weapons.
+
+**Completed 28 November 2026:** Added generated hit/death/blood/muzzle/explosion effects and synthesised Phaser audio; click-to-select pistol, shotgun and hold-to-fire machine gun with independent magazines and automatic reloads; runners, armoured, bloated and brute enemies; finite explosive chain reactions; and mouse-operated shake/mute toggles. Weapons are all available for testing without progression. Effects are bounded and cleaned up on restart. Validation includes strict TypeScript, 22 unit tests, production build, and three production browser tests in Edge covering combat effects, generated audio, reloads, held-fire cancellation, weapon switching, resized aiming, death, restart and refresh. Screenshots inspected for hit/death/explosion feedback and cleanup. Perceived combat/audio quality and balance still need intended-player playtesting. Phases 3–5 remain deferred.
 
 ### Phase 3 — Game structure
 
