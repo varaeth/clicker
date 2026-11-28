@@ -150,6 +150,6 @@ describe('enemy variety and explosions', () => {
     session.health = 100_000;
     advance(session, 16);
     const types = new Set(session.enemies.map(target => target.type));
-    expect([...types].sort()).toEqual(Object.keys(ENEMIES).sort());
+    expect([...types].sort()).toEqual(Object.keys(ENEMIES).filter(type => type !== 'abomination').sort());
   });
 });

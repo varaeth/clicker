@@ -502,24 +502,26 @@ Implement:
 
 **Acceptance criteria:** Combat feels responsive, visually satisfying and meaningfully different between weapons.
 
-**Completed 28 November 2026:** Added generated hit/death/blood/muzzle/explosion effects and synthesised Phaser audio; click-to-select pistol, shotgun and hold-to-fire machine gun with independent magazines and automatic reloads; runners, armoured, bloated and brute enemies; finite explosive chain reactions; and mouse-operated shake/mute toggles. Weapons are all available for testing without progression. Effects are bounded and cleaned up on restart. Validation includes strict TypeScript, 22 unit tests, production build, and three production browser tests in Edge covering combat effects, generated audio, reloads, held-fire cancellation, weapon switching, resized aiming, death, restart and refresh. Screenshots inspected for hit/death/explosion feedback and cleanup. Perceived combat/audio quality and balance still need intended-player playtesting. Phases 3–5 remain deferred.
+**Completed 28 November 2026:** Added generated hit/death/blood/muzzle/explosion effects and synthesised Phaser audio; click-to-select pistol, shotgun and hold-to-fire machine gun with independent magazines and automatic reloads; runners, armoured, bloated and brute enemies; finite explosive chain reactions; and mouse-operated shake/mute toggles. Weapons were all available for testing without progression at this checkpoint. Effects are bounded and cleaned up on restart. Validation included strict TypeScript, 22 unit tests, production build, and three production browser tests in Edge covering combat effects, generated audio, reloads, held-fire cancellation, weapon switching, resized aiming, death, restart and refresh. Screenshots inspected for hit/death/explosion feedback and cleanup. Perceived combat/audio quality and balance still need intended-player playtesting.
 
 ### Phase 3 — Game structure
 
 Implement:
 
-- [ ] Wave manager.
-- [ ] Difficulty scaling.
-- [ ] Weapon unlocks.
-- [ ] Boss encounters.
-- [ ] Main menu.
-- [ ] Pause menu.
-- [ ] Results screen.
-- [ ] Persistent settings.
-- [ ] Persistent progression.
-- [ ] High scores.
+- [x] Wave manager.
+- [x] Difficulty scaling.
+- [x] Weapon unlocks.
+- [x] Boss encounters.
+- [x] Main menu.
+- [x] Pause menu.
+- [x] Results screen.
+- [x] Persistent settings.
+- [x] Persistent progression.
+- [x] High scores.
 
 **Acceptance criteria:** The player can complete a structured gameplay session with progression and return later without losing saved progress.
+
+**Completed 29 November 2026:** Implemented a finite five-wave graveyard campaign with per-wave rosters, spawn caps/intervals and speed/damage scaling. Clearing waves 1 and 2 unlocks the shotgun and machine gun. Wave 5 includes a 40-health Abomination with variable approach pace and a health bar. Between waves, the player receives up to 20 health, refilled magazines and an untimed start button. Main, pause/settings, results, high-score and New Game confirmation screens use mouse-only HTML controls. Version 1 browser saves retain checkpoints, derived weapon unlocks, mute/shake settings and the five best attempts. Continue/retry restarts the current wave from its saved beginning; partial-wave combat is intentionally not saved. Missing, malformed, unsupported and inaccessible storage is handled without preventing play. Validation covers strict TypeScript, 39 unit tests (including all five waves through combat) and six production Edge tests for progression, pause/resume, storage, menus, boss victory and previous combat behavior. Menu, pause, wave-break, results, boss and victory screenshots were reviewed. Phases 4–5 remain deferred; human balance/usability testing is still needed.
 
 ### Phase 4 — Deployment and usability
 

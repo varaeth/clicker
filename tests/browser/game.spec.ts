@@ -11,9 +11,9 @@ test('mouse-only combat works at desktop and resized resolutions in the producti
   page.on('pageerror', error => errors.push(error.message));
   page.on('response', response => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
   await page.addInitScript(() => { Math.random = () => 0.5; });
+  await page.clock.install();
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Play', exact: false })).toBeEnabled();
-  await page.clock.install();
   await page.getByRole('button', { name: 'Play', exact: false }).click();
   await expect(page.locator('#overlay')).toBeHidden();
   await page.clock.runFor(1100);
@@ -51,7 +51,7 @@ test('mouse-only combat works at desktop and resized resolutions in the producti
   }
   await page.screenshot({ path: 'test-results/game-over.png' });
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Play', exact: false })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled();
   await expect(page.locator('#hud')).toBeHidden();
   expect(errors).toEqual([]);
 });

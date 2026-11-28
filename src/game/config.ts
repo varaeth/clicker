@@ -1,4 +1,4 @@
-export type EnemyType = 'walker' | 'runner' | 'armoured' | 'bloated' | 'brute';
+export type EnemyType = 'walker' | 'runner' | 'armoured' | 'bloated' | 'brute' | 'abomination';
 export type WeaponId = 'pistol' | 'shotgun' | 'machinegun';
 
 export interface EnemyDefinition {
@@ -19,6 +19,8 @@ export const ENEMIES: Record<EnemyType, EnemyDefinition> = {
     explosion: { radius: 170, damage: 3 } },
   brute: { name: 'Brute', maxHealth: 15, approachSpeed: 0.055, attackDamage: 22,
     attackInterval: 1.8, score: 500, size: 1.35, color: 0xb28b8b, hitbox: { width: 120, height: 176 } },
+  abomination: { name: 'Abomination', maxHealth: 40, approachSpeed: 0.045, attackDamage: 25,
+    attackInterval: 1.6, score: 1500, size: 1.65, color: 0xb997c2, hitbox: { width: 120, height: 176 } },
 };
 
 export interface WeaponDefinition {
@@ -35,7 +37,30 @@ export const WEAPONS: Record<WeaponId, WeaponDefinition> = {
     automatic: true, pellets: [0], shake: 0.0008 },
 };
 
-// A repeating mixed roster, with a gentle opening. No waves or difficulty scaling.
+// Default combat simulation roster; the playable campaign uses WAVES below.
 export const SPAWN_ROSTER: readonly EnemyType[] = [
   'walker', 'walker', 'runner', 'bloated', 'armoured', 'walker', 'runner', 'bloated', 'brute',
 ];
+
+export interface WaveDefinition {
+  name: string; enemies: readonly EnemyType[]; spawnInterval: number; maxEnemies: number;
+  speed: number; attack: number;
+}
+
+export const WAVES: readonly WaveDefinition[] = [
+  { name: 'At the gate', enemies: ['walker', 'walker', 'walker', 'walker'],
+    spawnInterval: 2.2, maxEnemies: 3, speed: 1, attack: 1 },
+  { name: 'Quick on their feet', enemies: ['walker', 'runner', 'walker', 'runner', 'walker', 'runner'],
+    spawnInterval: 1.75, maxEnemies: 4, speed: 1.05, attack: 1 },
+  { name: 'Rot and rust', enemies: ['walker', 'bloated', 'armoured', 'runner', 'bloated', 'armoured', 'walker', 'runner'],
+    spawnInterval: 1.5, maxEnemies: 5, speed: 1.1, attack: 1.05 },
+  { name: 'Heavy footsteps', enemies: ['runner', 'bloated', 'armoured', 'walker', 'brute', 'runner', 'bloated', 'armoured', 'runner'],
+    spawnInterval: 1.35, maxEnemies: 6, speed: 1.15, attack: 1.1 },
+  { name: 'The Abomination', enemies: ['walker', 'runner', 'bloated', 'abomination', 'armoured', 'runner', 'bloated', 'walker'],
+    spawnInterval: 1.3, maxEnemies: 6, speed: 1.2, attack: 1.15 },
+];
+
+export function unlockedWeapons(completedWaves: number): WeaponId[] {
+  return completedWaves >= 2 ? ['pistol', 'shotgun', 'machinegun']
+    : completedWaves >= 1 ? ['pistol', 'shotgun'] : ['pistol'];
+}

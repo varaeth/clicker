@@ -1,14 +1,11 @@
 import Phaser from 'phaser';
 import { containsPoint, projectEnemy, RULES, Session } from './model';
-import { ENEMIES, WEAPONS, type EnemyType, type WeaponId } from './config';
+import { ENEMIES, WAVES, WEAPONS, type EnemyType, type WeaponId } from './config';
 import { CombatEffects } from './CombatEffects';
 import { CombatAudio } from './CombatAudio';
-
-function element<T extends HTMLElement>(id: string): T {
-  const result = document.getElementById(id);
-  if (!result) throw new Error(`Missing UI element: ${id}`);
-  return result as T;
-}
+import { Campaign, freshCheckpoint, type Checkpoint } from './Campaign';
+import { SaveManager } from './SaveManager';
+import { GameUI, element, type MenuContent, type UIAction } from './GameUI';
 
 export class GameScene extends Phaser.Scene {
   private session?: Session;
@@ -24,6 +21,12 @@ export class GameScene extends Phaser.Scene {
   private pointerInside = false;
   private hitUntil = new Map<number, number>();
   private gun!: Phaser.GameObjects.Graphics;
+  private campaign?: Campaign;
+  private saves!: SaveManager;
+  private ui!: GameUI;
+  private mode: 'menu' | 'playing' | 'paused' | 'break' | 'results' = 'menu';
+  private screen?: MenuContent;
+  private returnScreen?: MenuContent;
 
   constructor() { super('game'); }
 
@@ -45,12 +48,10 @@ export class GameScene extends Phaser.Scene {
     this.hitMarker.lineStyle(3, 0xffffff);
     this.hitMarker.lineBetween(-7, -7, 7, 7).lineBetween(7, -7, -7, 7);
 
-    const play = element<HTMLButtonElement>('play');
-    play.disabled = false;
-    const start = () => this.startSession();
-    play.addEventListener('click', start);
+    this.saves = new SaveManager();
+    this.ui = new GameUI(action => this.onAction(action));
     const shoot = (pointer: Phaser.Input.Pointer) => {
-      if (!pointer.leftButtonDown() || !this.session || this.session.over) return;
+      if (!pointer.leftButtonDown() || this.mode !== 'playing' || !this.session || this.session.over) return;
       this.pointerInside = true;
       this.fireHeld = true;
       this.fire();
@@ -64,6 +65,7 @@ export class GameScene extends Phaser.Scene {
       const button = element<HTMLButtonElement>(`weapon-${id}`);
       const select = () => {
         release();
+        if (this.mode !== 'playing' || !this.session?.unlocked.includes(id)) return;
         this.session?.selectWeapon(id);
         this.drawWeapon(id);
         this.updateHud();
@@ -75,6 +77,7 @@ export class GameScene extends Phaser.Scene {
     const toggleShake = () => {
       this.effects.shakeEnabled = shake.checked;
       if (!shake.checked) this.cameras.main.shakeEffect.reset();
+      this.saveSettings();
     };
     shake.addEventListener('change', toggleShake);
     const mute = element<HTMLInputElement>('mute');
@@ -82,8 +85,14 @@ export class GameScene extends Phaser.Scene {
       this.audio.muted = mute.checked;
       this.sound.setMute(mute.checked);
       if (!mute.checked) this.audio.unlock();
+      this.saveSettings();
     };
     mute.addEventListener('change', toggleMute);
+    shake.checked = this.saves.data.settings.shake;
+    mute.checked = this.saves.data.settings.mute;
+    this.effects.shakeEnabled = shake.checked;
+    this.audio.muted = mute.checked;
+    this.sound.setMute(mute.checked);
     this.input.on('pointerdown', shoot);
     this.input.on('pointerup', release);
     this.input.on('pointerupoutside', release);
@@ -93,7 +102,7 @@ export class GameScene extends Phaser.Scene {
     window.addEventListener('blur', leave);
     document.addEventListener('visibilitychange', visibility);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      play.removeEventListener('click', start);
+      this.ui.destroy();
       this.input.off('pointerdown', shoot);
       this.input.off('pointerup', release);
       this.input.off('pointerupoutside', release);
@@ -106,42 +115,55 @@ export class GameScene extends Phaser.Scene {
       mute.removeEventListener('change', toggleMute);
       bindings.forEach(remove => remove());
       this.effects.clear();
-      this.sound.stopAll();
+      this.sound.removeAll();
       this.sprites.clear();
       this.input.setDefaultCursor('default');
     });
+    this.showMain();
   }
 
-  private startSession() {
+  private clearBattle() {
     this.fireHeld = false;
     this.effects.clear();
-    this.sound.stopAll();
-    this.audio.unlock();
+    this.sound.removeAll();
     this.hitUntil.clear();
     for (const sprite of this.sprites.values()) this.tweens.killTweensOf(sprite);
     for (const sprite of this.sprites.values()) sprite.destroy();
     this.sprites.clear();
-    this.session = new Session();
+  }
+
+  private startSession(checkpoint: Checkpoint = freshCheckpoint()) {
+    this.campaign = new Campaign(checkpoint);
+    this.saves.data.checkpoint = { ...checkpoint };
+    this.saves.save();
+    this.activateWave();
+  }
+
+  private activateWave() {
+    this.tweens.timeScale = 1;
+    this.time.paused = false;
+    this.clearBattle();
+    this.session = this.campaign!.session;
+    this.mode = 'playing';
+    this.audio.unlock();
     this.drawWeapon('pistol');
     this.lastHealth = this.lastScore = -1;
     this.feedbackUntil = 0;
     this.hitMarker.setVisible(false);
-    element('overlay').hidden = true;
-    element('hud').hidden = false;
-    element('combat-info').hidden = false;
-    element('weapons').hidden = false;
+    this.ui.playing();
     element('shot-status').textContent = 'Ready · left click to fire';
     element('announcement').textContent = 'Game started. Aim with the mouse and left click to fire.';
     this.input.setDefaultCursor('none');
     this.updateHud();
+    this.updateSaveStatus();
   }
 
   private fire() {
-    if (!this.session || !this.pointerInside) return;
+    if (!this.session || !this.pointerInside || this.mode !== 'playing') return;
     const pointer = this.input.activePointer;
     const point = pointer.positionToCamera(this.cameras.main) as Phaser.Math.Vector2;
     if (point.x < 0 || point.x > RULES.width || point.y < 0 || point.y > RULES.height) return;
-    const shot = this.session.shoot(point.x, point.y);
+    const shot = this.campaign!.shoot(point.x, point.y);
     if (!shot.fired) return;
     this.hitMarker.setVisible(false);
     this.effects.shot(this.session.selected, point.x, point.y);
@@ -172,18 +194,19 @@ export class GameScene extends Phaser.Scene {
     }
     this.syncEnemies();
     this.updateHud();
+    this.resolveCampaign();
   }
 
   update(_time: number, delta: number) {
-    if (!this.session || this.session.over) return;
-    const damage = this.session.update(delta / 1000);
+    if (!this.session || this.mode !== 'playing') return;
+    const damage = this.campaign!.update(delta / 1000);
     if (damage) this.effects.hurt();
     if (this.fireHeld && this.session.weapon.automatic) this.fire();
     this.syncEnemies();
     this.updateHud();
     const pointer = this.input.activePointer;
     const point = pointer.positionToCamera(this.cameras.main) as Phaser.Math.Vector2;
-    this.crosshair.setPosition(point.x, point.y).setVisible(this.pointerInside);
+    this.crosshair.setPosition(point.x, point.y).setVisible(this.pointerInside && this.mode === 'playing');
     const target = this.pointerInside ? this.session.enemies.filter(enemy => containsPoint(enemy, point.x, point.y))
       .sort((a, b) => b.distance - a.distance)[0] : undefined;
     element('target-info').textContent = target ? `${ENEMIES[target.type].name} · ${target.health} HP` : '';
@@ -191,7 +214,7 @@ export class GameScene extends Phaser.Scene {
       this.hitMarker.setVisible(false);
       element('shot-status').textContent = this.session.weapon.automatic ? 'Hold left mouse to fire' : 'Left click to fire';
     }
-    if (this.session.over) this.endSession();
+    this.resolveCampaign();
   }
 
   private syncEnemies() {
@@ -214,6 +237,14 @@ export class GameScene extends Phaser.Scene {
 
   private updateHud() {
     if (!this.session) return;
+    element('wave-display').textContent = `WAVE ${this.campaign!.waveNumber} / ${WAVES.length}`;
+    element('remaining').textContent = `${this.session.remaining} enemies remaining`;
+    const boss = this.session.enemies.find(enemy => enemy.type === 'abomination');
+    element('boss').hidden = !boss || this.mode !== 'playing';
+    if (boss) {
+      element('boss-label').textContent = `ABOMINATION · ${boss.health} / ${ENEMIES.abomination.maxHealth}`;
+      element('boss-fill').style.width = `${boss.health / ENEMIES.abomination.maxHealth * 100}%`;
+    }
     const state = this.session.weaponState;
     this.gun.setPosition(0, state.reloadLeft > 0 ? 25 : 0).setAlpha(state.reloadLeft > 0 ? 0.6 : 1);
     element('ammo').textContent = `${this.session.weapon.name.toUpperCase()}  ${state.ammo} / ${this.session.weapon.magazine}`;
@@ -223,7 +254,9 @@ export class GameScene extends Phaser.Scene {
       const button = element<HTMLButtonElement>(`weapon-${id}`);
       button.setAttribute('aria-pressed', String(id === this.session.selected));
       const weaponState = this.session.weapons[id];
-      button.querySelector('small')!.textContent = weaponState.reloadLeft > 0 ? 'Reloading…' : `${weaponState.ammo} / ${WEAPONS[id].magazine}`;
+      button.disabled = !this.session.unlocked.includes(id);
+      button.querySelector('small')!.textContent = button.disabled ? `Clear wave ${id === 'shotgun' ? 1 : 2}`
+        : weaponState.reloadLeft > 0 ? 'Reloading…' : `${weaponState.ammo} / ${WEAPONS[id].magazine}`;
     }
     if (this.lastHealth !== this.session.health) {
       this.lastHealth = this.session.health;
@@ -236,23 +269,127 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private endSession() {
-    if (!this.session) return;
+  private stopInput() {
     this.crosshair.setVisible(false);
     this.hitMarker.setVisible(false);
     this.fireHeld = false;
     this.cameras.main.shakeEffect.reset();
     element('target-info').textContent = '';
-    element('weapons').hidden = true;
     this.input.setDefaultCursor('default');
-    element('panel-label').textContent = 'THE GRAVEYARD · GAME OVER';
-    element('panel-title').textContent = 'The dead got closer.';
-    const result = `Score: ${this.session.score.toLocaleString()} · Enemies killed: ${this.session.kills} · Survived: ${Math.floor(this.session.elapsed)}s`;
-    element('panel-copy').textContent = result;
-    element('play').innerHTML = 'Play Again <span aria-hidden="true">↗</span>';
-    element('overlay').hidden = false;
-    element('combat-info').hidden = true;
-    element('announcement').textContent = `Game over. ${result}. Click Play Again to restart.`;
+  }
+
+  private showScreen(content: MenuContent) {
+    this.screen = content;
+    this.stopInput();
+    this.ui.show(content);
+    this.updateSaveStatus();
+  }
+
+  private showMain() {
+    this.mode = 'menu';
+    this.time.paused = false;
+    this.tweens.timeScale = 1;
+    this.clearBattle();
+    this.session = undefined;
+    this.campaign = undefined;
+    element('hud').hidden = true;
+    const checkpoint = this.saves.data.checkpoint;
+    const continuing = checkpoint && checkpoint.completedWaves < WAVES.length;
+    this.showScreen({ tag: 'THE GRAVEYARD · FIVE WAVES', title: 'Keep the dead at a distance.',
+      copy: continuing ? `Continue from the start of wave ${checkpoint.completedWaves + 1}.\nYour completed waves, score and weapon unlocks are saved.`
+        : 'Aim with your mouse. Left click to shoot.\nClear five waves and face the Abomination.',
+      actions: [
+        { label: continuing ? 'Continue' : checkpoint ? 'Play Again' : 'Play', action: 'play' },
+        ...(checkpoint ? [{ label: 'New Game', action: 'new' as const }] : []),
+        { label: 'High Scores', action: 'scores' }, { label: 'Settings', action: 'settings' },
+      ] });
+  }
+
+  private onAction(action: UIAction) {
+    if (action === 'play' || action === 'again') {
+      const checkpoint = this.saves.data.checkpoint;
+      this.startSession(checkpoint && checkpoint.completedWaves < WAVES.length ? checkpoint : freshCheckpoint());
+    } else if (action === 'new') {
+      this.showScreen({ tag: 'NEW GAME', title: 'Start over at the gate?',
+        copy: 'This replaces your campaign checkpoint and weapon unlocks.\nYour high scores and settings will be kept.',
+        actions: [{ label: 'Start New Game', action: 'confirm' }, { label: 'Cancel', action: 'cancel' }] });
+    } else if (action === 'confirm') this.startSession();
+    else if (action === 'cancel' || action === 'menu') this.showMain();
+    else if (action === 'pause' && this.mode === 'playing') {
+      this.mode = 'paused';
+      this.time.paused = true;
+      // Keep the tween manager's clock ticking while its animations are frozen.
+      // This prevents elapsed pause time being applied to effects on resume.
+      this.tweens.timeScale = 0;
+      this.sound.pauseAll();
+      this.showScreen({ tag: 'PAUSED', title: 'Take a breath.',
+        copy: 'The graveyard can wait.\nReturning to the menu keeps your last wave checkpoint.',
+        actions: [{ label: 'Resume', action: 'resume' }, { label: 'Settings', action: 'settings' }, { label: 'Return to Main Menu', action: 'menu' }] });
+    } else if (action === 'resume' && this.mode === 'paused') {
+      this.mode = 'playing';
+      this.time.paused = false;
+      this.tweens.timeScale = 1;
+      this.sound.resumeAll();
+      this.audio.unlock();
+      this.ui.playing();
+      this.input.setDefaultCursor('none');
+    } else if (action === 'next' && this.campaign?.phase === 'break') {
+      this.campaign.nextWave();
+      this.activateWave();
+    } else if (action === 'settings' || action === 'scores') {
+      this.returnScreen = this.screen;
+      const scores = action === 'scores';
+      this.ui.scores(this.saves.data.highScores);
+      this.showScreen({ tag: scores ? 'PERSONAL BESTS' : 'SETTINGS', title: scores ? 'High Scores' : 'Make yourself comfortable.',
+        copy: scores ? (this.saves.data.highScores.length ? 'Your five best runs on this browser.' : 'No scores yet. Finish a run to set one.')
+          : 'Sound and screen shake choices are remembered on this browser.',
+        actions: [{ label: 'Back', action: 'back' }], detail: scores ? 'scores' : 'settings' });
+    } else if (action === 'back') {
+      if (this.returnScreen) this.showScreen(this.returnScreen);
+      else this.showMain();
+    }
+  }
+
+  private resolveCampaign() {
+    if (this.mode !== 'playing' || !this.campaign || this.campaign.phase === 'playing') return;
+    const campaign = this.campaign;
+    const session = campaign.session;
+    if (campaign.phase === 'break') {
+      this.mode = 'break';
+      this.saves.data.checkpoint = { ...campaign.checkpoint };
+      this.saves.save();
+      const completed = campaign.checkpoint.completedWaves;
+      const unlock = completed === 1 ? 'Shotgun unlocked!' : completed === 2 ? 'Machine gun unlocked!' : 'The dead are getting stronger.';
+      this.showScreen({ tag: `WAVE ${completed} CLEARED`, title: unlock,
+        copy: `Score: ${session.score.toLocaleString()} · Enemies killed: ${session.kills}\nHealth restored to ${campaign.checkpoint.health}. Magazines refill for the next wave.\nYour checkpoint is ready. Start when you are.`,
+        actions: [{ label: `Start Wave ${completed + 1}`, action: 'next' }, { label: 'Main Menu', action: 'menu' }] });
+    } else {
+      this.mode = 'results';
+      const victory = campaign.phase === 'victory';
+      if (victory) this.saves.data.checkpoint = { ...campaign.checkpoint };
+      this.saves.record({ score: session.score, kills: session.kills, waves: campaign.checkpoint.completedWaves,
+        elapsed: session.elapsed, victory });
+      this.showScreen({ tag: victory ? 'GRAVEYARD COMPLETE' : 'GAME OVER',
+        title: victory ? 'The graveyard is quiet.' : 'The dead got closer.',
+        copy: `Score: ${session.score.toLocaleString()} · Enemies killed: ${session.kills}\nWaves survived: ${campaign.checkpoint.completedWaves} / ${WAVES.length} · Time: ${Math.floor(session.elapsed)}s\nPersonal best: ${this.saves.data.highScores[0]?.score.toLocaleString() ?? '0'}\n${victory ? 'You defeated the Abomination. Play again for a new campaign.' : `Play Again retries wave ${campaign.waveNumber} from your saved checkpoint.`}`,
+        actions: [{ label: 'Play Again', action: 'again' }, { label: 'Main Menu', action: 'menu' }] });
+    }
+  }
+
+  private saveSettings() {
+    this.saves.data.settings = {
+      mute: element<HTMLInputElement>('mute').checked,
+      shake: element<HTMLInputElement>('shake').checked,
+    };
+    this.saves.save();
+    this.updateSaveStatus();
+  }
+
+  private updateSaveStatus() {
+    element('save-status').textContent = this.saves.status === 'unavailable'
+      ? 'Saving is unavailable. Progress will last only while this tab stays open.'
+      : this.saves.status === 'recovered' ? 'The previous save could not be read. You can start a new game.'
+      : 'Progress is saved between waves. Continue restarts the current wave.';
   }
 
   private createEnemyTexture(type: EnemyType) {
@@ -282,6 +419,12 @@ export class GameScene extends Phaser.Scene {
       g.fillStyle(0x8e5f65).fillRoundedRect(13, 58, 102, 70, 15);
       g.fillStyle(0xbaa39a).fillRect(18, 67, 22, 13).fillRect(88, 67, 22, 13);
       g.fillStyle(0x4c393f).fillRect(49, 78, 30, 40);
+    } else if (type === 'abomination') {
+      g.fillStyle(0x77527e).fillRoundedRect(6, 55, 116, 76, 16);
+      g.fillStyle(0xd0b6ce).fillTriangle(9, 65, 13, 40, 31, 64).fillTriangle(96, 64, 115, 40, 119, 65);
+      g.fillStyle(0xe1c498).fillCircle(64, 94, 21);
+      g.fillStyle(0x482a45).fillCircle(64, 94, 11);
+      g.lineStyle(4, 0xd7bbce).lineBetween(43, 11, 29, 0).lineBetween(85, 11, 99, 0);
     }
     g.generateTexture(type, 128, 192);
     g.destroy();

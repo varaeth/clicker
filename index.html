@@ -11,8 +11,14 @@
       <header><span class="eyebrow">A POINT-AND-CLICK SURVIVAL PROTOTYPE</span><h1>Murder, She Clicked<span>.</span></h1></header>
       <section id="arena" aria-label="Graveyard shooting game">
         <div id="game" aria-label="Aim with the mouse and left click approaching zombies"></div>
-        <div id="hud" hidden><div><span class="label">HEALTH</span><strong id="health">100 / 100</strong><div class="health-track"><div id="health-fill"></div></div></div><span id="target-info"></span><div class="score"><span class="label">SCORE</span><strong id="score">0</strong></div></div>
-        <div id="overlay"><div class="panel"><span class="eyebrow" id="panel-label">THE GRAVEYARD · PHASE 2</span><h2 id="panel-title">Keep the dead<br />at a distance.</h2><p id="panel-copy">Aim with your mouse. Left click to shoot.<br />Switch weapons below. Hold to fire the machine gun.</p><button id="play" type="button" disabled>Play <span aria-hidden="true">↗</span></button><p class="small">Three weapons. Automatic reloads. Don’t let them reach you.</p></div></div>
+        <div id="hud" hidden><div><span class="label">HEALTH</span><strong id="health">100 / 100</strong><div class="health-track"><div id="health-fill"></div></div></div><div class="wave-info"><span id="wave-display" class="label">WAVE 1 / 5</span><span id="remaining"></span><span id="target-info"></span></div><div class="score"><span class="label">SCORE</span><strong id="score">0</strong></div></div>
+        <button id="pause" type="button" hidden>Pause</button>
+        <div id="boss" hidden><span id="boss-label">ABOMINATION · 40 / 40</span><div><div id="boss-fill"></div></div></div>
+        <div id="overlay" role="dialog" aria-modal="true" aria-labelledby="panel-title"><div class="panel"><span class="eyebrow" id="panel-label">THE GRAVEYARD · PHASE 3</span><h2 id="panel-title">Keep the dead at a distance.</h2><p id="panel-copy">Loading the graveyard…</p>
+          <div id="settings-form" hidden><label><input id="shake" type="checkbox" /> Screen shake</label><label><input id="mute" type="checkbox" /> Mute sound</label><p>Changes are saved automatically.</p></div>
+          <ol id="score-list" hidden></ol>
+          <div id="screen-actions"><button id="play" type="button" disabled>Play</button></div>
+        </div></div>
         <div id="combat-info" hidden><div><span id="ammo">PISTOL 12 / 12</span><span id="reload-status">Unlimited reserve</span><div class="reload-track"><div id="reload-fill"></div></div></div><span id="shot-status" aria-live="off">Left click to fire</span></div>
       </section>
       <nav id="weapons" aria-label="Weapons" hidden>
@@ -20,9 +26,9 @@
         <button id="weapon-shotgun" type="button" aria-pressed="false"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M3 9h55v5H34v6H22L9 29H2l10-15H3zM36 16h18v5H36z"/></svg>Shotgun<small>6 / 6</small></button>
         <button id="weapon-machinegun" type="button" aria-pressed="false"><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M2 10h11V5h7v5h34v3h8v5H36l4 12H27l-4-12h-8L5 27H1l6-9H2z"/></svg>Machine gun<small>30 / 30</small></button>
       </nav>
-      <div id="combat-options"><label><input id="shake" type="checkbox" /> Screen shake</label><label><input id="mute" type="checkbox" /> Mute sound</label><span>Reloads automatically · Unlimited reserve</span></div>
+      <p id="save-status" role="status">Progress is saved between waves.</p>
       <p class="enemy-guide">Know your targets: <b>Runner</b> — fast · <b>Armoured</b> — metal vest · <b>Bloated</b> — round, explodes · <b>Brute</b> — big, tough</p>
-      <footer><span>Mouse to aim <i>·</i> Left click to fire</span><span>PHASE 02 <i>/</i> COMBAT PROTOTYPE</span></footer>
+      <footer><span>Mouse to aim <i>·</i> Left click to fire</span><span>PHASE 03 <i>/</i> GRAVEYARD CAMPAIGN</span></footer>
       <p id="announcement" class="sr-only" aria-live="polite"></p>
     </main>
     <script type="module" src="/src/main.ts"></script>
