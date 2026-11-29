@@ -1,33 +1,42 @@
 import Phaser from 'phaser';
-import type { WeaponId } from './config';
-
-type SoundKey = WeaponId | 'impact' | 'blast';
+import { SOUND_KEYS, synthesize, type SoundKey } from './generatedAudio';
 
 /** Short synthesised buffers played and cleaned up by Phaser's sound manager. */
 export class CombatAudio {
   private available = false;
   muted = false;
+  volume = 0.56;
+  private priming = new WeakSet<HTMLAudioElement>();
 
   constructor(private readonly scene: Phaser.Scene) {
-    if (!(scene.sound instanceof Phaser.Sound.WebAudioSoundManager)) return;
+    const webAudio = scene.sound instanceof Phaser.Sound.WebAudioSoundManager ? scene.sound : null;
+    const htmlAudio = scene.sound instanceof Phaser.Sound.HTML5AudioSoundManager;
+    if (!webAudio && !htmlAudio) return;
     try {
-      const context = scene.sound.context;
-      for (const key of ['pistol', 'shotgun', 'machinegun', 'impact', 'blast'] as SoundKey[]) {
+      for (const key of SOUND_KEYS) {
         if (scene.cache.audio.exists(key)) continue;
-        const duration = key === 'blast' ? 0.45 : key === 'shotgun' ? 0.24 : key === 'impact' ? 0.07 : 0.12;
-        const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * duration), context.sampleRate);
-        const samples = buffer.getChannelData(0);
-        const pitch = key === 'impact' ? 210 : key === 'blast' ? 45 : key === 'shotgun' ? 70 : 110;
-        // Deterministic noise keeps sound generation independent of spawn RNG.
-        let seed = 12345;
-        for (let i = 0; i < samples.length; i++) {
-          const t = i / context.sampleRate;
-          seed = (seed * 1664525 + 1013904223) >>> 0;
-          const noise = seed / 4294967296 * 2 - 1;
-          const envelope = Math.min(t / 0.002, 1) * Math.exp(-t * (key === 'blast' ? 10 : 32));
-          samples[i] = (noise * 0.5 + Math.sin(t * pitch * Math.PI * 2 * Math.exp(-t * 4)) * 0.5) * envelope * 0.55;
+        const rate = webAudio?.context.sampleRate ?? 22050;
+        const samples = synthesize(key, rate);
+        if (webAudio) {
+          const buffer = webAudio.context.createBuffer(1, samples.length, rate);
+          buffer.getChannelData(0).set(samples);
+          scene.cache.audio.add(key, buffer);
+        } else {
+          // File URLs also work in WebKit ports that reject data/blob audio.
+          // The build/dev commands generate these original placeholder clips.
+          const source = `./generated-audio/${key}.wav`;
+          // A single tag per cue avoids native media-player limits in WebKit.
+          // Phaser reuses it for rapid fire; stopped sounds are destroyed below.
+          const tags = Array.from({ length: 1 }, () => {
+            const tag = new Audio(source);
+            tag.preload = 'auto';
+            tag.dataset.used = 'false';
+            tag.dataset.locked = 'false';
+            tag.load();
+            return tag;
+          });
+          scene.cache.audio.add(key, tags);
         }
-        scene.cache.audio.add(key, buffer);
       }
       this.available = true;
     } catch {
@@ -38,11 +47,43 @@ export class CombatAudio {
   unlock() {
     if (this.scene.sound instanceof Phaser.Sound.WebAudioSoundManager) {
       void this.scene.sound.context.resume().catch(() => { this.available = false; });
+    } else if (this.scene.sound instanceof Phaser.Sound.HTML5AudioSoundManager) {
+      this.scene.sound.unlock();
+      // Some WebKit ports ignore preload until play() is called in a user
+      // gesture. Prime the pool silently from Play/Resume, then rewind it.
+      for (const key of SOUND_KEYS) {
+        const tags = this.scene.cache.audio.get(key) as HTMLAudioElement[] | undefined;
+        for (const tag of tags ?? []) {
+          if (tag.readyState >= 2 || this.priming.has(tag)) continue;
+          this.priming.add(tag);
+          const muted = tag.muted;
+          tag.muted = true;
+          const finish = () => {
+            if (!this.priming.has(tag)) return;
+            this.priming.delete(tag);
+            tag.removeEventListener('loadeddata', finish);
+            if (tag.dataset.used === 'false') {
+              tag.pause();
+              if (tag.readyState > 0) tag.currentTime = 0;
+            }
+            tag.muted = muted;
+          };
+          tag.addEventListener('loadeddata', finish, { once: true });
+          void tag.play().then(finish).catch(finish);
+        }
+      }
     }
   }
 
   play(key: SoundKey) {
-    if (!this.available || this.muted || this.scene.sound.locked) return;
-    this.scene.sound.play(key, { volume: key === 'impact' ? 0.35 : 0.5 });
+    if (!this.available || this.muted || this.volume <= 0 || this.scene.sound.locked) return;
+    if (this.scene.sound instanceof Phaser.Sound.HTML5AudioSoundManager) {
+      const tags = this.scene.cache.audio.get(key) as HTMLAudioElement[];
+      if (!tags.every(tag => !this.priming.has(tag) && tag.readyState >= 2 && Number.isFinite(tag.duration))) return;
+    }
+    const sound = this.scene.sound.add(key, { volume: key === 'impact' ? 0.35 : 0.5 });
+    sound.once(Phaser.Sound.Events.COMPLETE, sound.destroy, sound);
+    sound.once(Phaser.Sound.Events.STOP, sound.destroy, sound);
+    if (!sound.play()) sound.destroy();
   }
 }

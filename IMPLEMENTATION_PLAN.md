@@ -527,19 +527,23 @@ Implement:
 
 Implement:
 
-- [ ] Production build configuration.
-- [ ] GitHub Actions workflows.
+- [x] Production build configuration.
+- [x] GitHub Actions workflows.
 - [ ] GitHub Pages deployment.
-- [ ] Fullscreen support.
-- [ ] Automatic pausing.
-- [ ] Difficulty settings.
-- [ ] Audio settings.
-- [ ] Responsive layout testing.
-- [ ] Save migration and recovery testing.
-- [ ] Cross-browser testing.
+- [x] Fullscreen support.
+- [x] Automatic pausing.
+- [x] Difficulty settings.
+- [x] Audio settings.
+- [x] Responsive layout testing.
+- [x] Save migration and recovery testing.
+- [x] Cross-browser testing.
 - [ ] Real-player usability testing.
 
 **Acceptance criteria:** The intended player can independently open, play, pause, restart and resume the game without assistance.
+
+**Phase 4 code delivered locally, 29 November 2026:** Added whole-game fullscreen with mouse-operated exit, explicit resume after focus/visibility loss, per-wave Easy/Normal/Hard balance, master/effects/music preferences, blood intensity, and compact Gameplay/Audio settings views. Music volume is retained for future tracks; no background music has been added. Version 1 saves migrate to version 2 without losing checkpoints or scores; newer-version saves are protected from overwrite, and storage failures remain non-blocking. Phaser uses its Canvas renderer for generated 2D graphics and efficient software rendering. Build-generated PCM WAV files provide a Phaser HTML audio fallback for browsers without Web Audio. Relative production assets and the local test server are validated under `/clicker/`. ESLint, an npm lockfile and a minimal-permission GitHub Pages workflow are supplied; `npm ci` and a clean local production build were verified. Validation includes 51 unit tests and Chromium/Firefox/WebKit browser projects, with responsive settings/aiming checks at 800×600, 1280×900 and 1920×1080 and native fullscreen tests in all three engines. Settings/fullscreen screenshots were visually reviewed.
+
+**Intentionally unperformed:** The user requested code only and prohibited credential-based remote access. No repository push, Pages configuration, remote workflow execution or publication was performed. GitHub Pages deployment therefore remains unchecked. Real-player usability testing also remains unchecked; see USABILITY_TEST.md for the manual acceptance session. Phase 5 remains deferred.
 
 ### Phase 5 — Content expansion
 

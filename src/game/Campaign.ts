@@ -1,8 +1,9 @@
 import { WAVES, unlockedWeapons } from './config';
 import { Session, type ShotResult } from './model';
+import type { Difficulty } from './settings';
 
 export interface Checkpoint {
-  completedWaves: number; health: number; score: number; kills: number; elapsed: number;
+  completedWaves: number; health: number; score: number; kills: number; elapsed: number; difficulty?: Difficulty;
 }
 export type CampaignPhase = 'playing' | 'break' | 'dead' | 'victory';
 export const freshCheckpoint = (): Checkpoint => ({ completedWaves: 0, health: 100, score: 0, kills: 0, elapsed: 0 });
@@ -12,7 +13,8 @@ export class Campaign {
   phase: CampaignPhase = 'playing';
   checkpoint: Checkpoint;
 
-  constructor(checkpoint: Checkpoint = freshCheckpoint(), private readonly random = Math.random) {
+  constructor(checkpoint: Checkpoint = freshCheckpoint(), private readonly random = Math.random,
+    private difficulty: Difficulty = checkpoint.difficulty ?? 'normal') {
     this.checkpoint = { ...checkpoint };
     if (checkpoint.completedWaves >= WAVES.length) throw new Error('Completed campaigns must start a new run.');
     this.beginWave();
@@ -22,7 +24,7 @@ export class Campaign {
 
   private beginWave() {
     const saved = this.checkpoint;
-    this.session = new Session(this.random, WAVES[saved.completedWaves], unlockedWeapons(saved.completedWaves));
+    this.session = new Session(this.random, WAVES[saved.completedWaves], unlockedWeapons(saved.completedWaves), this.difficulty);
     this.session.health = saved.health;
     this.session.score = saved.score;
     this.session.kills = saved.kills;
@@ -30,8 +32,10 @@ export class Campaign {
     this.phase = 'playing';
   }
 
-  nextWave() {
+  nextWave(difficulty: Difficulty = this.difficulty) {
     if (this.phase !== 'break') return;
+    this.difficulty = difficulty;
+    this.checkpoint.difficulty = difficulty;
     this.beginWave();
   }
 
@@ -56,6 +60,7 @@ export class Campaign {
       completedWaves: this.checkpoint.completedWaves + 1,
       health: Math.min(100, this.session.health + 20), score: this.session.score,
       kills: this.session.kills, elapsed: this.session.elapsed,
+      difficulty: this.session.difficulty,
     };
     this.phase = this.checkpoint.completedWaves === WAVES.length ? 'victory' : 'break';
   }

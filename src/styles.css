@@ -1,7 +1,11 @@
 * { box-sizing: border-box; }
 :root { font-family: Arial, Helvetica, sans-serif; color: #e9eee5; background: #10191b; font-synthesis: none; }
 body { margin: 0; min-width: 320px; background: radial-gradient(ellipse at top, #263330 0, #10191b 65%); min-height: 100vh; }
-main { width: min(1120px, calc(100% - 64px)); margin: 0 auto; padding: 38px 0 24px; }
+main { position: relative; width: min(1120px, calc(100% - 64px)); margin: 0 auto; padding: 38px 0 24px; }
+header { padding-right: 150px; }
+#display-controls { position: absolute; top: 40px; right: 0; display: flex; align-items: center; gap: 10px; z-index: 2; }
+#fullscreen { min-width: 130px; min-height: 44px; padding: 9px 14px; margin: 0; font-size: 14px; background: #243932; color: #e6e8d5; border-color: #8c9b79; }
+#display-status { max-width: 220px; font-size: 12px; color: #e5c371; }
 .eyebrow { color: #a6b6a6; font-size: 11px; font-weight: 700; letter-spacing: 2.2px; }
 h1 { font-size: clamp(26px, 4vw, 43px); letter-spacing: -1.7px; margin: 9px 0 26px; }
 h1 span { color: #dbb760; }
@@ -39,15 +43,31 @@ button span { margin-left: 50px; }
 #weapons svg { width: 44px; height: 28px; fill: currentColor; }
 .enemy-guide { color: #95a295; font-size: 11px; line-height: 1.7; margin: 6px 0 0; }
 .enemy-guide b { color: #c0cbb7; }
-.panel { max-width: 680px; width: 100%; max-height: 100%; overflow-y: auto; }
+.panel { display: flex; flex-direction: column; max-width: 680px; width: 100%; max-height: 100%; overflow-y: auto; }
 .panel h2 { font-size: clamp(25px, 3.6vw, 44px); }
 #panel-copy { white-space: pre-line; margin: 12px auto; max-width: 540px; }
-#screen-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 15px; }
+#screen-actions { display: flex; flex-shrink: 0; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 15px; }
 #screen-actions button { margin: 0; min-width: 200px; font-size: 16px; }
 #screen-actions .secondary { background: #243932; color: #e6e8d5; border-color: #8c9b79; }
-#settings-form { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px 24px; padding: 8px; }
+#settings-form { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; overflow-y: auto; min-height: 70px; }
 #settings-form label { display: flex; align-items: center; min-height: 44px; gap: 9px; cursor: pointer; }
 #settings-form input { width: 22px; height: 22px; accent-color: #e5c371; }
+#settings-form input[type="range"] { width: 45%; min-height: 44px; cursor: pointer; }
+#settings-form .setting-row { display: flex; justify-content: space-between; gap: 12px; flex-shrink: 0; min-height: 44px; text-align: left; font-size: 14px; }
+#settings-form output { min-width: 42px; text-align: right; color: #e5c371; }
+#settings-form select { min-height: 44px; width: 45%; padding: 5px 12px; font-size: 14px; background: #263c33; border: 1px solid #8c9b79; border-radius: 3px; color: #e6e8d5; }
+.setting-toggles { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px 30px; }
+.settings-panel { display: flex; flex-direction: column; gap: 3px; flex-shrink: 0; }
+#settings-categories { display: flex; flex-shrink: 0; gap: 8px; }
+#settings-categories button { flex: 1; min-width: 0; min-height: 40px; margin: 0; padding: 8px; font-size: 14px; background: #243932; color: #e6e8d5; }
+#settings-categories button[aria-pressed="true"] { background: #e5c371; color: #19211e; }
+#overlay.settings-open .panel { padding: 16px; }
+#overlay.settings-open h2 { font-size: clamp(24px, 2.6vw, 32px); margin: 8px 0; }
+#overlay.settings-open #panel-copy { font-size: 12px; line-height: 1.4; margin: 8px auto; }
+#settings-form { scrollbar-width: thin; scrollbar-color: #e5c371 #243932; }
+#settings-form::-webkit-scrollbar { width: 10px; }
+#settings-form::-webkit-scrollbar-track { background: #243932; }
+#settings-form::-webkit-scrollbar-thumb { background: #e5c371; border-radius: 4px; }
 #settings-form p { width: 100%; font-size: 12px; margin: 0; }
 #score-list { padding: 0; list-style: none; font-size: 14px; line-height: 2; color: #d0d8c6; }
 #save-status { color: #a9b6a0; font-size: 12px; min-height: 18px; margin: 14px 0 8px; }
@@ -67,3 +87,9 @@ footer i { font-style: normal; color: #ddbf76; margin: 0 8px; }
 [hidden] { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
 @media (max-width: 650px) { main { width: calc(100% - 20px); padding-top: 22px; } footer { font-size: 9px; letter-spacing: 0; } .panel .eyebrow, .panel .small { display: none; } h2 { margin: 4px 0 8px; } .panel p { margin: 6px 0; } button { min-height: 44px; padding: 10px 20px; margin: 5px 0; } }
+@media (max-width: 650px) { header { padding-right: 0; } #display-controls { position: static; justify-content: flex-end; margin: -14px 0 10px; } }
+#app:fullscreen { width: 100vw; height: 100vh; padding: 8px 12px; margin: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #10191b; }
+#app:fullscreen header, #app:fullscreen footer, #app:fullscreen .enemy-guide, #app:fullscreen #save-status { display: none; }
+#app:fullscreen #display-controls { position: static; width: 100%; flex-shrink: 0; justify-content: flex-end; margin: 0; }
+#app:fullscreen #arena, #app:fullscreen #weapons { width: min(calc(100vw - 24px), calc((100vh - 132px) * 16 / 9)); flex-shrink: 0; margin: 0; }
+@media (prefers-reduced-motion: reduce) { #health-fill { transition: none; } }

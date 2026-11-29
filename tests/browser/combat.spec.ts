@@ -16,10 +16,17 @@ test('weapons, reloads, automatic fire, audio and mouse options work in producti
       checkpoint: { completedWaves: 2, health: 100, score: 1000, kills: 10, elapsed: 0 } }));
     const state = window as typeof window & { audioStarts: number };
     state.audioStarts = 0;
-    const start = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (...args: Parameters<typeof start>) {
-      if (this.buffer && this.buffer.duration > 0.05) state.audioStarts++;
-      return start.apply(this, args);
+    if (typeof AudioBufferSourceNode !== 'undefined') {
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args: Parameters<typeof start>) {
+        if (this.buffer && this.buffer.duration > 0.05) state.audioStarts++;
+        return start.apply(this, args);
+      };
+    }
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      const generated = this instanceof HTMLAudioElement && this.src.includes('/generated-audio/') && !this.muted;
+      return play.call(this).then(() => { if (generated) state.audioStarts++; });
     };
   });
   await page.clock.install();

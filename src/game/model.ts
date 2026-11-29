@@ -1,4 +1,5 @@
 import { ENEMIES, SPAWN_ROSTER, WEAPONS, type EnemyType, type WeaponId, type WaveDefinition } from './config';
+import { DIFFICULTY, type Difficulty } from './settings';
 
 export const RULES = {
   width: 1280, height: 720, playerHealth: 100,
@@ -23,11 +24,12 @@ export function projectEnemy(enemy: Enemy) {
   };
 }
 
-export function containsPoint(enemy: Enemy, x: number, y: number): boolean {
+export function containsPoint(enemy: Enemy, x: number, y: number, generosity = 1): boolean {
   const p = projectEnemy(enemy);
   const box = ENEMIES[enemy.type].hitbox;
-  return Math.abs(x - p.x) <= box.width * p.scale / 2
-    && y >= p.y - box.height * p.scale && y <= p.y;
+  const center = p.y - box.height * p.scale / 2;
+  return Math.abs(x - p.x) <= box.width * p.scale * generosity / 2
+    && Math.abs(y - center) <= box.height * p.scale * generosity / 2;
 }
 
 export function enemyCenter(enemy: Enemy) {
@@ -55,7 +57,8 @@ export class Session {
 
   constructor(private readonly random: () => number = Math.random,
     readonly wave?: WaveDefinition,
-    readonly unlocked: readonly WeaponId[] = ['pistol', 'shotgun', 'machinegun']) {}
+    readonly unlocked: readonly WeaponId[] = ['pistol', 'shotgun', 'machinegun'],
+    readonly difficulty: Difficulty = 'normal') {}
 
   get over() { return this.health <= 0; }
   get remaining() { return this.wave ? this.wave.enemies.length - this.spawnCount + this.enemies.length : this.enemies.length; }
@@ -94,17 +97,17 @@ export class Session {
     if (this.spawnIn <= 0) {
       if (this.enemies.length < (this.wave?.maxEnemies ?? RULES.maxEnemies)
         && (!this.wave || this.spawnCount < this.wave.enemies.length)) this.spawn();
-      this.spawnIn = this.wave?.spawnInterval ?? RULES.spawnInterval;
+      this.spawnIn = (this.wave?.spawnInterval ?? RULES.spawnInterval) * DIFFICULTY[this.difficulty].spawnInterval;
     }
     let damage = 0;
     for (const enemy of this.enemies) {
       const definition = ENEMIES[enemy.type];
       const bossPace = enemy.type === 'abomination' ? 1 + Math.sin(this.elapsed * 2) * 0.3 : 1;
-      enemy.distance = Math.min(1, enemy.distance + definition.approachSpeed * (this.wave?.speed ?? 1) * bossPace * dt);
+      enemy.distance = Math.min(1, enemy.distance + definition.approachSpeed * (this.wave?.speed ?? 1) * DIFFICULTY[this.difficulty].speed * bossPace * dt);
       if (enemy.distance < 1) continue;
       enemy.attackIn -= dt;
       if (enemy.attackIn <= 0) {
-        damage += Math.round(definition.attackDamage * (this.wave?.attack ?? 1));
+        damage += Math.round(definition.attackDamage * (this.wave?.attack ?? 1) * DIFFICULTY[this.difficulty].attack);
         enemy.attackIn = definition.attackInterval;
       }
     }
@@ -124,7 +127,7 @@ export class Session {
     // target killed by this shot. Different pellets can hit adjacent enemies.
     const damage = new Map<Enemy, number>();
     for (const offset of this.weapon.pellets) {
-      const hit = this.enemies.filter(enemy => containsPoint(enemy, x + offset, y))
+      const hit = this.enemies.filter(enemy => containsPoint(enemy, x + offset, y, DIFFICULTY[this.difficulty].hitbox))
         .sort((a, b) => b.distance - a.distance || b.id - a.id)[0];
       if (hit) damage.set(hit, (damage.get(hit) ?? 0) + this.weapon.damage);
     }

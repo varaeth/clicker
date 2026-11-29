@@ -18,6 +18,7 @@ export interface MenuContent {
 export class GameUI {
   private readonly onClick: (event: MouseEvent) => void;
   private readonly onPause: () => void;
+  private readonly onCategory: (event: MouseEvent) => void;
 
   constructor(onAction: (action: UIAction) => void) {
     this.onClick = event => {
@@ -25,8 +26,13 @@ export class GameUI {
       if (button && !button.disabled) onAction(button.dataset.action as UIAction);
     };
     this.onPause = () => onAction('pause');
+    this.onCategory = event => {
+      const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button[data-category]') : null;
+      if (button) this.selectCategory(button.dataset.category === 'audio' ? 'audio' : 'gameplay');
+    };
     element('screen-actions').addEventListener('click', this.onClick);
     element('pause').addEventListener('click', this.onPause);
+    element('settings-categories').addEventListener('click', this.onCategory);
   }
 
   show(content: MenuContent) {
@@ -34,6 +40,8 @@ export class GameUI {
     element('panel-title').textContent = content.title;
     element('panel-copy').textContent = content.copy;
     element('settings-form').hidden = content.detail !== 'settings';
+    if (content.detail === 'settings') this.selectCategory('gameplay');
+    element('overlay').classList.toggle('settings-open', content.detail === 'settings');
     element('score-list').hidden = content.detail !== 'scores';
     const actions = element('screen-actions');
     actions.replaceChildren();
@@ -56,6 +64,15 @@ export class GameUI {
     actions.querySelector('button')?.focus({ preventScroll: true });
   }
 
+  private selectCategory(category: 'gameplay' | 'audio') {
+    element('settings-gameplay').hidden = category !== 'gameplay';
+    element('settings-audio').hidden = category !== 'audio';
+    element('settings-form').scrollTop = 0;
+    for (const button of Array.from(element('settings-categories').querySelectorAll<HTMLButtonElement>('button'))) {
+      button.setAttribute('aria-pressed', String(button.dataset.category === category));
+    }
+  }
+
   playing() {
     element('overlay').hidden = true;
     element('hud').hidden = false;
@@ -69,7 +86,7 @@ export class GameUI {
     list.replaceChildren();
     for (const [index, score] of entries.entries()) {
       const item = document.createElement('li');
-      item.textContent = `${index + 1}. ${score.score.toLocaleString()} points · ${score.waves}/5 waves · ${score.kills} kills${score.victory ? ' · Victory' : ''}`;
+      item.textContent = `${index + 1}. ${score.score.toLocaleString()} points · ${score.waves}/5 waves · ${score.kills} kills · ${score.difficulty ?? 'normal'}${score.victory ? ' · Victory' : ''}`;
       list.append(item);
     }
   }
@@ -77,5 +94,6 @@ export class GameUI {
   destroy() {
     element('screen-actions').removeEventListener('click', this.onClick);
     element('pause').removeEventListener('click', this.onPause);
+    element('settings-categories').removeEventListener('click', this.onCategory);
   }
 }

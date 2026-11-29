@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
 import { ENEMIES, WEAPONS, type WeaponId } from './config';
 import { enemyCenter, projectEnemy, type Enemy } from './model';
+import type { Gore } from './settings';
 
 export class CombatEffects {
   private objects = new Set<Phaser.GameObjects.GameObject>();
   shakeEnabled = false;
+  gore: Gore = 'full';
 
   constructor(private readonly scene: Phaser.Scene) {}
 
@@ -33,9 +35,11 @@ export class CombatEffects {
   }
 
   blood(enemy: Enemy, killed: boolean) {
+    if (this.gore === 'off') return;
     const p = projectEnemy(enemy);
     const center = enemyCenter(enemy);
-    for (let i = 0; i < (killed ? 12 : 6); i++) {
+    const count = this.gore === 'low' ? (killed ? 4 : 2) : (killed ? 12 : 6);
+    for (let i = 0; i < count; i++) {
       const angle = i * 2.399;
       const length = (20 + i * 4) * p.scale;
       const drop = this.track(this.scene.add.circle(center.x, center.y, (2 + i % 3) * p.scale,

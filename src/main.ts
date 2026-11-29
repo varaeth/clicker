@@ -4,7 +4,9 @@ import { RULES } from './game/model';
 import './styles.css';
 
 new Phaser.Game({
-  type: Phaser.AUTO,
+  // Generated 2D shapes need no WebGL effects. Canvas also stays responsive
+  // on desktops and test browsers that would otherwise use software WebGL.
+  type: Phaser.CANVAS,
   parent: 'game',
   width: RULES.width,
   height: RULES.height,

@@ -7,15 +7,30 @@
     <title>Murder, She Clicked — Prototype</title>
   </head>
   <body>
-    <main>
+    <main id="app">
       <header><span class="eyebrow">A POINT-AND-CLICK SURVIVAL PROTOTYPE</span><h1>Murder, She Clicked<span>.</span></h1></header>
+      <div id="display-controls"><span id="display-status" role="status"></span><button id="fullscreen" type="button" aria-pressed="false">Fullscreen</button></div>
       <section id="arena" aria-label="Graveyard shooting game">
         <div id="game" aria-label="Aim with the mouse and left click approaching zombies"></div>
         <div id="hud" hidden><div><span class="label">HEALTH</span><strong id="health">100 / 100</strong><div class="health-track"><div id="health-fill"></div></div></div><div class="wave-info"><span id="wave-display" class="label">WAVE 1 / 5</span><span id="remaining"></span><span id="target-info"></span></div><div class="score"><span class="label">SCORE</span><strong id="score">0</strong></div></div>
         <button id="pause" type="button" hidden>Pause</button>
         <div id="boss" hidden><span id="boss-label">ABOMINATION · 40 / 40</span><div><div id="boss-fill"></div></div></div>
         <div id="overlay" role="dialog" aria-modal="true" aria-labelledby="panel-title"><div class="panel"><span class="eyebrow" id="panel-label">THE GRAVEYARD · PHASE 3</span><h2 id="panel-title">Keep the dead at a distance.</h2><p id="panel-copy">Loading the graveyard…</p>
-          <div id="settings-form" hidden><label><input id="shake" type="checkbox" /> Screen shake</label><label><input id="mute" type="checkbox" /> Mute sound</label><p>Changes are saved automatically.</p></div>
+          <div id="settings-form" hidden>
+            <div id="settings-categories" role="group" aria-label="Settings category"><button type="button" data-category="gameplay" aria-pressed="true">Gameplay</button><button type="button" data-category="audio" aria-pressed="false">Audio</button></div>
+            <div id="settings-gameplay" class="settings-panel">
+            <label class="setting-row" for="difficulty">Difficulty<select id="difficulty"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></label>
+            <p id="difficulty-note">Difficulty changes apply when starting or retrying a wave.</p>
+            <label class="setting-row" for="gore">Blood particles<select id="gore"><option value="off">Off</option><option value="low">Low</option><option value="full">Full</option></select></label>
+            <div class="setting-toggles"><label><input id="shake" type="checkbox" /> Screen shake</label><label><input id="mute" type="checkbox" /> Mute sound</label></div>
+            </div>
+            <div id="settings-audio" class="settings-panel" hidden>
+            <label class="setting-row" for="master-volume">Master volume<input id="master-volume" type="range" min="0" max="100" step="5" /><output id="master-volume-value" for="master-volume">70%</output></label>
+            <label class="setting-row" for="effects-volume">Sound effects<input id="effects-volume" type="range" min="0" max="100" step="5" /><output id="effects-volume-value" for="effects-volume">80%</output></label>
+            <label class="setting-row" for="music-volume">Music volume<input id="music-volume" type="range" min="0" max="100" step="5" /><output id="music-volume-value" for="music-volume">50%</output></label>
+            <p>No background music is included yet.</p>
+            </div><p>Changes are saved automatically.</p>
+          </div>
           <ol id="score-list" hidden></ol>
           <div id="screen-actions"><button id="play" type="button" disabled>Play</button></div>
         </div></div>
@@ -28,7 +43,7 @@
       </nav>
       <p id="save-status" role="status">Progress is saved between waves.</p>
       <p class="enemy-guide">Know your targets: <b>Runner</b> — fast · <b>Armoured</b> — metal vest · <b>Bloated</b> — round, explodes · <b>Brute</b> — big, tough</p>
-      <footer><span>Mouse to aim <i>·</i> Left click to fire</span><span>PHASE 03 <i>/</i> GRAVEYARD CAMPAIGN</span></footer>
+      <footer><span>Mouse to aim <i>·</i> Left click to fire</span><span>PHASE 04 <i>/</i> GRAVEYARD CAMPAIGN</span></footer>
       <p id="announcement" class="sr-only" aria-live="polite"></p>
     </main>
     <script type="module" src="/src/main.ts"></script>

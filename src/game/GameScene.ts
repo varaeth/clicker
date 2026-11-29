@@ -6,6 +6,8 @@ import { CombatAudio } from './CombatAudio';
 import { Campaign, freshCheckpoint, type Checkpoint } from './Campaign';
 import { SaveManager } from './SaveManager';
 import { GameUI, element, type MenuContent, type UIAction } from './GameUI';
+import { DIFFICULTY, isDifficulty, isGore, soundVolume } from './settings';
+import { FullscreenControl } from './FullscreenControl';
 
 export class GameScene extends Phaser.Scene {
   private session?: Session;
@@ -37,6 +39,8 @@ export class GameScene extends Phaser.Scene {
     for (const type of Object.keys(ENEMIES) as EnemyType[]) this.createEnemyTexture(type);
     this.effects = new CombatEffects(this);
     this.audio = new CombatAudio(this);
+    // Our pause menu owns audio resumption as well as gameplay resumption.
+    this.sound.pauseOnBlur = false;
     this.crosshair = this.add.graphics().setDepth(10000).setVisible(false);
     this.crosshair.lineStyle(2, 0xf5e3aa, 1);
     this.crosshair.strokeCircle(0, 0, 13);
@@ -50,6 +54,7 @@ export class GameScene extends Phaser.Scene {
 
     this.saves = new SaveManager();
     this.ui = new GameUI(action => this.onAction(action));
+    const fullscreen = new FullscreenControl(element('app'), element('display-status'));
     const shoot = (pointer: Phaser.Input.Pointer) => {
       if (!pointer.leftButtonDown() || this.mode !== 'playing' || !this.session || this.session.over) return;
       this.pointerInside = true;
@@ -59,7 +64,11 @@ export class GameScene extends Phaser.Scene {
     const release = () => { this.fireHeld = false; };
     const leave = () => { release(); this.pointerInside = false; this.crosshair.setVisible(false); };
     const enter = () => { this.pointerInside = true; };
-    const visibility = () => { if (document.hidden) leave(); };
+    const autoPause = () => {
+      leave();
+      if (this.mode === 'playing') this.onAction('pause');
+    };
+    const visibility = () => { if (document.hidden) autoPause(); };
     const bindings: Array<() => void> = [];
     for (const id of Object.keys(WEAPONS) as WeaponId[]) {
       const button = element<HTMLButtonElement>(`weapon-${id}`);
@@ -74,42 +83,50 @@ export class GameScene extends Phaser.Scene {
       bindings.push(() => button.removeEventListener('click', select));
     }
     const shake = element<HTMLInputElement>('shake');
-    const toggleShake = () => {
-      this.effects.shakeEnabled = shake.checked;
-      if (!shake.checked) this.cameras.main.shakeEffect.reset();
-      this.saveSettings();
-    };
+    const toggleShake = () => this.saveSettings();
     shake.addEventListener('change', toggleShake);
     const mute = element<HTMLInputElement>('mute');
     const toggleMute = () => {
-      this.audio.muted = mute.checked;
-      this.sound.setMute(mute.checked);
       if (!mute.checked) this.audio.unlock();
       this.saveSettings();
     };
     mute.addEventListener('change', toggleMute);
     shake.checked = this.saves.data.settings.shake;
     mute.checked = this.saves.data.settings.mute;
-    this.effects.shakeEnabled = shake.checked;
-    this.audio.muted = mute.checked;
-    this.sound.setMute(mute.checked);
+    const settings = this.saves.data.settings;
+    element<HTMLSelectElement>('difficulty').value = settings.difficulty;
+    element<HTMLSelectElement>('gore').value = settings.gore;
+    for (const [id, value] of [['master-volume', settings.masterVolume], ['effects-volume', settings.effectsVolume], ['music-volume', settings.musicVolume]] as const) {
+      element<HTMLInputElement>(id).value = String(value * 100);
+    }
+    const changeSettings = () => this.saveSettings();
+    for (const id of ['difficulty', 'gore', 'master-volume', 'effects-volume', 'music-volume']) {
+      const control = element(id);
+      const event = id.endsWith('volume') ? 'input' : 'change';
+      control.addEventListener(event, changeSettings);
+      bindings.push(() => control.removeEventListener(event, changeSettings));
+    }
+    this.applySettings();
     this.input.on('pointerdown', shoot);
     this.input.on('pointerup', release);
     this.input.on('pointerupoutside', release);
     this.input.on('gameout', leave);
     this.input.on('gameover', enter);
+    this.input.on('pointermove', enter);
     window.addEventListener('pointerup', release);
-    window.addEventListener('blur', leave);
+    window.addEventListener('blur', autoPause);
     document.addEventListener('visibilitychange', visibility);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.ui.destroy();
+      fullscreen.destroy();
       this.input.off('pointerdown', shoot);
       this.input.off('pointerup', release);
       this.input.off('pointerupoutside', release);
       this.input.off('gameout', leave);
       this.input.off('gameover', enter);
+      this.input.off('pointermove', enter);
       window.removeEventListener('pointerup', release);
-      window.removeEventListener('blur', leave);
+      window.removeEventListener('blur', autoPause);
       document.removeEventListener('visibilitychange', visibility);
       shake.removeEventListener('change', toggleShake);
       mute.removeEventListener('change', toggleMute);
@@ -133,6 +150,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private startSession(checkpoint: Checkpoint = freshCheckpoint()) {
+    checkpoint = { ...checkpoint, difficulty: this.saves.data.settings.difficulty };
     this.campaign = new Campaign(checkpoint);
     this.saves.data.checkpoint = { ...checkpoint };
     this.saves.save();
@@ -207,7 +225,7 @@ export class GameScene extends Phaser.Scene {
     const pointer = this.input.activePointer;
     const point = pointer.positionToCamera(this.cameras.main) as Phaser.Math.Vector2;
     this.crosshair.setPosition(point.x, point.y).setVisible(this.pointerInside && this.mode === 'playing');
-    const target = this.pointerInside ? this.session.enemies.filter(enemy => containsPoint(enemy, point.x, point.y))
+    const target = this.pointerInside ? this.session.enemies.filter(enemy => containsPoint(enemy, point.x, point.y, DIFFICULTY[this.session!.difficulty].hitbox))
       .sort((a, b) => b.distance - a.distance)[0] : undefined;
     element('target-info').textContent = target ? `${ENEMIES[target.type].name} · ${target.health} HP` : '';
     if (this.time.now >= this.feedbackUntil) {
@@ -238,7 +256,7 @@ export class GameScene extends Phaser.Scene {
   private updateHud() {
     if (!this.session) return;
     element('wave-display').textContent = `WAVE ${this.campaign!.waveNumber} / ${WAVES.length}`;
-    element('remaining').textContent = `${this.session.remaining} enemies remaining`;
+    element('remaining').textContent = `${this.session.remaining} enemies remaining · ${this.session.difficulty}`;
     const boss = this.session.enemies.find(enemy => enemy.type === 'abomination');
     element('boss').hidden = !boss || this.mode !== 'playing';
     if (boss) {
@@ -334,7 +352,9 @@ export class GameScene extends Phaser.Scene {
       this.ui.playing();
       this.input.setDefaultCursor('none');
     } else if (action === 'next' && this.campaign?.phase === 'break') {
-      this.campaign.nextWave();
+      this.campaign.nextWave(this.saves.data.settings.difficulty);
+      this.saves.data.checkpoint = { ...this.campaign.checkpoint };
+      this.saves.save();
       this.activateWave();
     } else if (action === 'settings' || action === 'scores') {
       this.returnScreen = this.screen;
@@ -342,7 +362,7 @@ export class GameScene extends Phaser.Scene {
       this.ui.scores(this.saves.data.highScores);
       this.showScreen({ tag: scores ? 'PERSONAL BESTS' : 'SETTINGS', title: scores ? 'High Scores' : 'Make yourself comfortable.',
         copy: scores ? (this.saves.data.highScores.length ? 'Your five best runs on this browser.' : 'No scores yet. Finish a run to set one.')
-          : 'Sound and screen shake choices are remembered on this browser.',
+          : 'Choose your comfort settings. Changes are remembered.',
         actions: [{ label: 'Back', action: 'back' }], detail: scores ? 'scores' : 'settings' });
     } else if (action === 'back') {
       if (this.returnScreen) this.showScreen(this.returnScreen);
@@ -368,7 +388,7 @@ export class GameScene extends Phaser.Scene {
       const victory = campaign.phase === 'victory';
       if (victory) this.saves.data.checkpoint = { ...campaign.checkpoint };
       this.saves.record({ score: session.score, kills: session.kills, waves: campaign.checkpoint.completedWaves,
-        elapsed: session.elapsed, victory });
+        elapsed: session.elapsed, victory, difficulty: session.difficulty });
       this.showScreen({ tag: victory ? 'GRAVEYARD COMPLETE' : 'GAME OVER',
         title: victory ? 'The graveyard is quiet.' : 'The dead got closer.',
         copy: `Score: ${session.score.toLocaleString()} · Enemies killed: ${session.kills}\nWaves survived: ${campaign.checkpoint.completedWaves} / ${WAVES.length} · Time: ${Math.floor(session.elapsed)}s\nPersonal best: ${this.saves.data.highScores[0]?.score.toLocaleString() ?? '0'}\n${victory ? 'You defeated the Abomination. Play again for a new campaign.' : `Play Again retries wave ${campaign.waveNumber} from your saved checkpoint.`}`,
@@ -377,17 +397,39 @@ export class GameScene extends Phaser.Scene {
   }
 
   private saveSettings() {
+    const difficulty = element<HTMLSelectElement>('difficulty').value;
+    const gore = element<HTMLSelectElement>('gore').value;
     this.saves.data.settings = {
       mute: element<HTMLInputElement>('mute').checked,
       shake: element<HTMLInputElement>('shake').checked,
+      difficulty: isDifficulty(difficulty) ? difficulty : 'normal', gore: isGore(gore) ? gore : 'full',
+      masterVolume: Number(element<HTMLInputElement>('master-volume').value) / 100,
+      effectsVolume: Number(element<HTMLInputElement>('effects-volume').value) / 100,
+      musicVolume: Number(element<HTMLInputElement>('music-volume').value) / 100,
     };
+    this.applySettings();
     this.saves.save();
     this.updateSaveStatus();
+  }
+
+  private applySettings() {
+    const settings = this.saves.data.settings;
+    this.effects.shakeEnabled = settings.shake;
+    this.effects.gore = settings.gore;
+    if (!settings.shake) this.cameras.main.shakeEffect.reset();
+    this.audio.muted = settings.mute;
+    this.audio.volume = soundVolume(settings);
+    this.sound.setMute(settings.mute);
+    this.sound.setVolume(settings.masterVolume * settings.effectsVolume);
+    for (const id of ['master-volume', 'effects-volume', 'music-volume']) {
+      element(`${id}-value`).textContent = `${element<HTMLInputElement>(id).value}%`;
+    }
   }
 
   private updateSaveStatus() {
     element('save-status').textContent = this.saves.status === 'unavailable'
       ? 'Saving is unavailable. Progress will last only while this tab stays open.'
+      : this.saves.status === 'newer' ? 'A newer save exists. This version will not replace it.'
       : this.saves.status === 'recovered' ? 'The previous save could not be read. You can start a new game.'
       : 'Progress is saved between waves. Continue restarts the current wave.';
   }
@@ -432,7 +474,12 @@ export class GameScene extends Phaser.Scene {
 
   private drawEnvironment() {
     const g = this.add.graphics();
-    g.fillGradientStyle(0x14292d, 0x14292d, 0x44564a, 0x44564a).fillRect(0, 0, 1280, 720);
+    // Graphics gradients are WebGL-only; short bands also render in Canvas.
+    for (let band = 0; band < 24; band++) {
+      const t = band / 23;
+      const color = Phaser.Display.Color.GetColor(Math.round(20 + 48 * t), Math.round(41 + 45 * t), Math.round(45 + 29 * t));
+      g.fillStyle(color).fillRect(0, band * 30, 1280, 31);
+    }
     g.fillStyle(0xd9d4a3, 0.85).fillCircle(975, 123, 46);
     g.fillStyle(0x193134, 0.6).fillEllipse(980, 152, 260, 35);
     g.fillStyle(0x253c39).fillTriangle(0, 332, 0, 240, 1280, 340).fillTriangle(1280, 340, 1280, 256, 0, 340);
