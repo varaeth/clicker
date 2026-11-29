@@ -26,7 +26,7 @@ export class CombatAudio {
           // The build/dev commands generate these original placeholder clips.
           const source = `./generated-audio/${key}.wav`;
           // A single tag per cue avoids native media-player limits in WebKit.
-          // Phaser reuses it for rapid fire; stopped sounds are destroyed below.
+          // Phaser reuses it for rapid fire; completed sounds are destroyed below.
           const tags = Array.from({ length: 1 }, () => {
             const tag = new Audio(source);
             tag.preload = 'auto';
@@ -83,7 +83,9 @@ export class CombatAudio {
     }
     const sound = this.scene.sound.add(key, { volume: key === 'impact' ? 0.35 : 0.5 });
     sound.once(Phaser.Sound.Events.COMPLETE, sound.destroy, sound);
-    sound.once(Phaser.Sound.Events.STOP, sound.destroy, sound);
+    // destroy() itself emits STOP for active sounds. A STOP -> destroy listener
+    // would re-enter Phaser's cleanup and disconnect the same nodes twice.
+    // Completed sounds clean themselves up; the manager owns explicit teardown.
     if (!sound.play()) sound.destroy();
   }
 }

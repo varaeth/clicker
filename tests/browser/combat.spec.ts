@@ -81,11 +81,64 @@ test('weapons, reloads, automatic fire and mouse options work in production', as
   await page.clock.runFor(22_000);
   await expect(page.getByRole('button', { name: 'Play Again' })).toBeVisible();
   await page.getByRole('button', { name: 'Play Again' }).click();
+  expect(errors, 'Restart must not throw a browser error').toEqual([]);
+  await expect(page.locator('#overlay')).toBeHidden();
   await expect(page.locator('#ammo')).toHaveText('PISTOL  12 / 12');
   await expect(page.locator('#score')).toHaveText('1,000');
   await expect(page.getByLabel('Screen shake')).toBeChecked();
   await expect(page.getByLabel('Mute sound')).toBeChecked();
   expect(errors).toEqual([]);
+});
+
+test('restart cleans up sounds even when native completion callbacks are delayed', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    Math.random = () => 0.5;
+    localStorage.setItem('murder-she-clicked.save', JSON.stringify({ version: 1,
+      settings: { mute: false, shake: false }, highScores: [],
+      checkpoint: { completedWaves: 2, health: 100, score: 1000, kills: 10, elapsed: 0 } }));
+    const state = window as typeof window & { cleanupAudioStarts: number };
+    state.cleanupAudioStarts = 0;
+    if (typeof AudioContext !== 'undefined') {
+      const create = AudioContext.prototype.createBufferSource;
+      AudioContext.prototype.createBufferSource = function () {
+        const source = create.call(this);
+        // Keep Phaser's sound active until cleanup, independent of how quickly
+        // the native audio clock finishes relative to simulated gameplay time.
+        source.addEventListener('ended', event => event.stopImmediatePropagation());
+        const start = source.start;
+        source.start = function (...args: Parameters<typeof start>) {
+          const result = start.apply(this, args);
+          if (this.buffer && this.buffer.duration > 0.05) state.cleanupAudioStarts++;
+          return result;
+        };
+        return source;
+      };
+    }
+  });
+  await page.clock.install();
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  const sky = await point(page, 250, 120);
+  if (await page.evaluate(() => typeof AudioContext !== 'undefined')) {
+    await expect.poll(async () => {
+      await page.clock.runFor(200);
+      await page.mouse.click(sky.x, sky.y);
+      return page.evaluate(() => (window as typeof window & { cleanupAudioStarts: number }).cleanupAudioStarts);
+    }, { message: 'The cleanup regression must exercise a real Web Audio sound' }).toBeGreaterThan(0);
+  } else {
+    await page.mouse.click(sky.x, sky.y);
+  }
+  await expect(page.locator('#ammo')).not.toHaveText('PISTOL  12 / 12');
+  await page.clock.runFor(22_000);
+  await expect(page.getByRole('button', { name: 'Play Again' })).toBeVisible();
+  await page.getByRole('button', { name: 'Play Again' }).click();
+  expect(errors, 'Destroying an active sound must not interrupt restart').toEqual([]);
+  await expect(page.locator('#overlay')).toBeHidden();
+  await expect(page.locator('#ammo')).toHaveText('PISTOL  12 / 12');
+  await expect(page.locator('#health')).toHaveText('100 / 100');
+  await expect(page.locator('#score')).toHaveText('1,000');
 });
 
 test('hit, death and bloated explosion effects run through the real combat loop', async ({ page }) => {
