@@ -6,7 +6,7 @@ A mouse-only arcade shooter built with Phaser 3, strict TypeScript and Vite. **P
 
 Install Node.js 24 or newer. npm is included; pnpm 11 is optional.
 
-On Windows, install the LTS Windows Installer from https://nodejs.org/en/download/ with the default options. Open a new Command Prompt, then run `node --version` and `npm --version` to check the installation. Use `cd path\to\clicker` to enter this project folder, then run:
+On Windows, install the LTS Windows Installer from https://nodejs.org/en/download/ with the default options. Open a new Command Prompt, then run `node --version` and `npm --version` to check the installation. Open a terminal in the folder where you cloned this repository, then run:
 
 ```sh
 npm ci

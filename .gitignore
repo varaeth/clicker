@@ -7,3 +7,17 @@ playwright-report/
 *.local
 .tmp/
 public/generated-audio/
+
+# Local environment files, credentials and private keys
+.env
+.env.*
+!.env.example
+.npmrc
+.netrc
+.git-credentials
+.aws/
+.ssh/
+*.pem
+*.key
+*.p12
+*.pfx
