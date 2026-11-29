@@ -56,7 +56,7 @@ test('generated audio plays, mutes and recovers after unmuting', async ({ page }
 
   try {
     await page.goto('./');
-    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.getByRole('button', { name: 'Play Campaign', exact: true }).click();
     const canvas = await page.locator('canvas').boundingBox();
     if (!canvas) throw new Error('Canvas missing');
     const sky = { x: canvas.x + canvas.width * 0.2, y: canvas.y + canvas.height * 0.15 };

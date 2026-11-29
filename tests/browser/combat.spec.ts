@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { seedCampaign } from './fixtures';
 
 async function point(page: Page, x: number, y: number) {
   const canvas = await page.locator('canvas').boundingBox();
@@ -9,16 +10,11 @@ async function point(page: Page, x: number, y: number) {
 test('weapons, reloads, automatic fire and mouse options work in production', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.addInitScript(() => {
-    Math.random = () => 0.5;
-    localStorage.setItem('murder-she-clicked.save', JSON.stringify({ version: 1,
-      settings: { mute: false, shake: false }, highScores: [],
-      checkpoint: { completedWaves: 2, health: 100, score: 1000, kills: 10, elapsed: 0 } }));
-  });
+  await seedCampaign(page, { completedWaves: 2, score: 1000, kills: 10 });
   await page.clock.install();
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Continue Campaign', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Continue Campaign', exact: true }).click();
   const miss = await point(page, 250, 120);
   for (let i = 0; i < 12; i++) {
     await page.mouse.click(miss.x, miss.y);
@@ -93,11 +89,8 @@ test('weapons, reloads, automatic fire and mouse options work in production', as
 test('restart cleans up sounds even when native completion callbacks are delayed', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
+  await seedCampaign(page, { completedWaves: 2, score: 1000, kills: 10 });
   await page.addInitScript(() => {
-    Math.random = () => 0.5;
-    localStorage.setItem('murder-she-clicked.save', JSON.stringify({ version: 1,
-      settings: { mute: false, shake: false }, highScores: [],
-      checkpoint: { completedWaves: 2, health: 100, score: 1000, kills: 10, elapsed: 0 } }));
     const state = window as typeof window & { cleanupAudioStarts: number };
     state.cleanupAudioStarts = 0;
     if (typeof AudioContext !== 'undefined') {
@@ -119,7 +112,7 @@ test('restart cleans up sounds even when native completion callbacks are delayed
   });
   await page.clock.install();
   await page.goto('./');
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue Campaign', exact: true }).click();
   const sky = await point(page, 250, 120);
   if (await page.evaluate(() => typeof AudioContext !== 'undefined')) {
     await expect.poll(async () => {
@@ -144,16 +137,11 @@ test('restart cleans up sounds even when native completion callbacks are delayed
 test('hit, death and bloated explosion effects run through the real combat loop', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.addInitScript(() => {
-    Math.random = () => 0.5;
-    localStorage.setItem('murder-she-clicked.save', JSON.stringify({ version: 1,
-      settings: { mute: false, shake: false }, highScores: [],
-      checkpoint: { completedWaves: 2, health: 100, score: 1000, kills: 10, elapsed: 0 } }));
-  });
+  await seedCampaign(page, { completedWaves: 2, score: 1000, kills: 10 });
   await page.clock.install();
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Continue Campaign', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Continue Campaign', exact: true }).click();
   await page.clock.runFor(1100);
   const aim = await point(page, 640, 300);
   await page.mouse.click(aim.x, aim.y);

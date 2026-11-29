@@ -62,7 +62,7 @@ describe('wave and campaign lifecycle', () => {
   });
 
   it('resumes the current wave from the last checkpoint without duplicating progress', () => {
-    const checkpoint = { completedWaves: 2, health: 85, score: 1000, kills: 10, elapsed: 20 };
+    const checkpoint = { ...freshCheckpoint(), completedWaves: 2, health: 85, score: 1000, kills: 10, elapsed: 20 };
     const campaign = new Campaign(checkpoint);
     advance(campaign, 0.8);
     campaign.session.score += 100;

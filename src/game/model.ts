@@ -1,5 +1,6 @@
-import { ENEMIES, SPAWN_ROSTER, WEAPONS, type EnemyType, type WeaponId, type WaveDefinition } from './config';
+import { ENEMIES, SPAWN_ROSTER, WEAPONS, type EnemyType, type WeaponId, type WaveDefinition, type LevelId } from './config';
 import { DIFFICULTY, type Difficulty } from './settings';
+import { containsProp, createProps, type Prop, type PropImpact } from './props';
 
 export const RULES = {
   width: 1280, height: 720, playerHealth: 100,
@@ -13,7 +14,8 @@ export interface Enemy {
 }
 export interface WeaponState { ammo: number; reloadLeft: number; cooldown: number }
 export interface Impact { enemy: Enemy; killed: boolean; exploded: boolean }
-export interface ShotResult { fired: boolean; impacts: Impact[]; hit?: Enemy; killed?: boolean }
+export interface Blast { x: number; y: number; radius: number; distance: number }
+export interface ShotResult { fired: boolean; impacts: Impact[]; hit?: Enemy; killed?: boolean; propImpacts?: PropImpact[]; blasts?: Blast[] }
 
 export function projectEnemy(enemy: Enemy) {
   const depth = Math.max(0, Math.min(1, enemy.distance));
@@ -49,16 +51,20 @@ export class Session {
     pistol: { ammo: WEAPONS.pistol.magazine, reloadLeft: 0, cooldown: 0 },
     shotgun: { ammo: WEAPONS.shotgun.magazine, reloadLeft: 0, cooldown: 0 },
     machinegun: { ammo: WEAPONS.machinegun.magazine, reloadLeft: 0, cooldown: 0 },
+    rocket: { ammo: WEAPONS.rocket.magazine, reloadLeft: 0, cooldown: 0 },
   };
   private spawnIn: number = RULES.firstSpawn;
   private nextId = 1;
   private spawnCount = 0;
+  readonly props: Prop[];
   private switchCooldown = 0;
 
   constructor(private readonly random: () => number = Math.random,
     readonly wave?: WaveDefinition,
-    readonly unlocked: readonly WeaponId[] = ['pistol', 'shotgun', 'machinegun'],
-    readonly difficulty: Difficulty = 'normal') {}
+    readonly unlocked: readonly WeaponId[] = ['pistol', 'shotgun', 'machinegun', 'rocket'],
+    readonly difficulty: Difficulty = 'normal', readonly environment: LevelId = 'graveyard') {
+    this.props = createProps(environment);
+  }
 
   get over() { return this.health <= 0; }
   get remaining() { return this.wave ? this.wave.enemies.length - this.spawnCount + this.enemies.length : this.enemies.length; }
@@ -102,7 +108,7 @@ export class Session {
     let damage = 0;
     for (const enemy of this.enemies) {
       const definition = ENEMIES[enemy.type];
-      const bossPace = enemy.type === 'abomination' ? 1 + Math.sin(this.elapsed * 2) * 0.3 : 1;
+      const bossPace = ENEMIES[enemy.type].boss ? 1 + Math.sin(this.elapsed * (enemy.type === 'harvester' ? 3 : 2)) * 0.3 : 1;
       enemy.distance = Math.min(1, enemy.distance + definition.approachSpeed * (this.wave?.speed ?? 1) * DIFFICULTY[this.difficulty].speed * bossPace * dt);
       if (enemy.distance < 1) continue;
       enemy.attackIn -= dt;
@@ -126,13 +132,24 @@ export class Session {
     // Every pellet uses the same snapshot: later pellets cannot pass through a
     // target killed by this shot. Different pellets can hit adjacent enemies.
     const damage = new Map<Enemy, number>();
+    const propDamage = new Map<Prop, number>();
+    const rocket = this.weapon.explosion;
+    let rocketDepth = Math.max(0, Math.min(1, (y - 200) / 430));
     for (const offset of this.weapon.pellets) {
       const hit = this.enemies.filter(enemy => containsPoint(enemy, x + offset, y, DIFFICULTY[this.difficulty].hitbox))
         .sort((a, b) => b.distance - a.distance || b.id - a.id)[0];
-      if (hit) damage.set(hit, (damage.get(hit) ?? 0) + this.weapon.damage);
+      const prop = this.props.filter(prop => containsProp(prop, x + offset, y)).sort((a, b) => b.distance - a.distance)[0];
+      if (prop && (!hit || prop.distance > hit.distance)) {
+        propDamage.set(prop, (propDamage.get(prop) ?? 0) + this.weapon.damage);
+        rocketDepth = prop.distance;
+      } else if (hit) {
+        damage.set(hit, (damage.get(hit) ?? 0) + this.weapon.damage);
+        rocketDepth = hit.distance;
+      }
     }
     const impacts: Impact[] = [];
-    const explosions: Enemy[] = [];
+    const propImpacts: PropImpact[] = [];
+    const explosions: Array<Blast & { damage: number }> = [];
     const applyDamage = (enemy: Enemy, amount: number) => {
       if (enemy.health <= 0) return;
       enemy.health = Math.max(0, enemy.health - amount);
@@ -144,24 +161,41 @@ export class Session {
       if (killed) {
         this.score += ENEMIES[enemy.type].score;
         this.kills++;
-        if (exploded) explosions.push(enemy);
+        if (exploded) {
+          const center = enemyCenter(enemy);
+          const blast = ENEMIES[enemy.type].explosion!;
+          explosions.push({ ...center, radius: blast.radius * projectEnemy(enemy).scale, distance: enemy.distance, damage: blast.damage });
+        }
+      }
+    };
+    const applyPropDamage = (prop: Prop, amount: number) => {
+      if (prop.health <= 0) return;
+      prop.health = Math.max(0, prop.health - amount);
+      const previous = propImpacts.find(impact => impact.prop.id === prop.id);
+      if (previous) previous.destroyed = prop.health === 0;
+      else propImpacts.push({ prop, destroyed: prop.health === 0 });
+      if (prop.health === 0 && prop.type === 'barrel') {
+        explosions.push({ x: prop.x, y: prop.y - prop.height / 2, radius: 210, distance: prop.distance, damage: 10 });
       }
     };
     for (const [enemy, amount] of damage) applyDamage(enemy, amount);
+    for (const [prop, amount] of propDamage) applyPropDamage(prop, amount);
+    const rocketBlast = rocket ? { x, y, radius: rocket.radius, distance: rocketDepth, damage: rocket.damage } : undefined;
+    if (rocketBlast) explosions.push(rocketBlast);
     // Queued chain reactions score each enemy only once.
     for (let i = 0; i < explosions.length; i++) {
-      const source = explosions[i];
-      const blast = ENEMIES[source.type].explosion!;
-      const center = enemyCenter(source);
-      const radius = blast.radius * projectEnemy(source).scale;
+      const blast = explosions[i];
       for (const target of this.enemies) {
+        if (blast === rocketBlast && damage.has(target)) continue;
         const point = enemyCenter(target);
-        if (Math.abs(source.distance - target.distance) <= 0.22
-          && Math.hypot(point.x - center.x, point.y - center.y) <= radius) applyDamage(target, blast.damage);
+        if (Math.abs(blast.distance - target.distance) <= 0.22
+          && Math.hypot(point.x - blast.x, point.y - blast.y) <= blast.radius) applyDamage(target, blast.damage);
       }
+      for (const prop of this.props) if (Math.abs(blast.distance - prop.distance) <= 0.22
+        && Math.hypot(prop.x - blast.x, prop.y - prop.height / 2 - blast.y) <= blast.radius) applyPropDamage(prop, blast.damage);
     }
     this.enemies = this.enemies.filter(enemy => enemy.health > 0);
-    return { fired: true, impacts, hit: impacts[0]?.enemy, killed: impacts[0]?.killed };
+    return { fired: true, impacts, hit: impacts[0]?.enemy, killed: impacts[0]?.killed, propImpacts, blasts: explosions };
   }
 
   private spawn() {

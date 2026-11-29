@@ -1,11 +1,11 @@
 import type { WeaponId } from './config';
 
 export type SoundKey = WeaponId | 'impact' | 'blast';
-export const SOUND_KEYS: readonly SoundKey[] = ['pistol', 'shotgun', 'machinegun', 'impact', 'blast'];
+export const SOUND_KEYS: readonly SoundKey[] = ['pistol', 'shotgun', 'machinegun', 'rocket', 'impact', 'blast'];
 
 export function synthesize(key: SoundKey, sampleRate: number): Float32Array {
-  const duration = key === 'blast' ? 0.45 : key === 'shotgun' ? 0.24 : key === 'impact' ? 0.07 : 0.12;
-  const pitch = key === 'impact' ? 210 : key === 'blast' ? 45 : key === 'shotgun' ? 70 : 110;
+  const duration = key === 'blast' ? 0.45 : key === 'rocket' ? 0.35 : key === 'shotgun' ? 0.24 : key === 'impact' ? 0.07 : 0.12;
+  const pitch = key === 'impact' ? 210 : key === 'blast' ? 45 : key === 'rocket' ? 60 : key === 'shotgun' ? 70 : 110;
   const samples = new Float32Array(Math.ceil(sampleRate * duration));
   let seed = 12345;
   for (let i = 0; i < samples.length; i++) {

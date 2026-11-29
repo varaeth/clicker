@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { seedCampaign } from './fixtures';
 
 const key = 'murder-she-clicked.save';
 async function aim(page: Page, x: number, y: number) {
@@ -7,16 +8,10 @@ async function aim(page: Page, x: number, y: number) {
   return { x: rect.x + x / 1280 * rect.width, y: rect.y + y / 720 * rect.height };
 }
 
-test('comfort settings migrate and persist, and focus loss pauses held fire', async ({ page }, info) => {
+test('comfort settings persist, and focus loss pauses held fire', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.addInitScript(() => {
-    Math.random = () => 0.5;
-    if (!localStorage.getItem('murder-she-clicked.save')) localStorage.setItem('murder-she-clicked.save', JSON.stringify({
-      version: 1, settings: { mute: false, shake: false }, highScores: [],
-      checkpoint: { completedWaves: 2, health: 85, score: 1000, kills: 10, elapsed: 20 },
-    }));
-  });
+  await seedCampaign(page, { completedWaves: 2, health: 85, score: 1000, kills: 10, elapsed: 20 });
   await page.clock.install();
   await page.goto('./');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -33,10 +28,10 @@ test('comfort settings migrate and persist, and focus loss pauses held fire', as
   await expect(page.getByRole('combobox', { name: 'Blood particles', exact: true })).toHaveValue('off');
   await expect(page.locator('#master-volume-value')).toHaveText('0%');
   const save = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), key);
-  expect(save.version).toBe(2);
+  expect(save.version).toBe(3);
   expect(save.checkpoint).toMatchObject({ completedWaves: 2, score: 1000, health: 85 });
   await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue Campaign', exact: true }).click();
   await expect(page.locator('#remaining')).toContainText('easy');
   await page.getByRole('button', { name: 'Machine gun', exact: false }).click();
   await page.clock.runFor(200);
@@ -100,7 +95,7 @@ test('aiming, menus and fullscreen preserve the game layout at desktop sizes', a
     }
     await page.getByRole('button', { name: 'Back', exact: true }).click();
   }
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.getByRole('button', { name: 'Play Campaign', exact: true }).click();
   let kills = 0;
   for (const viewport of [{ width: 800, height: 600 }, { width: 1280, height: 900 }, { width: 1920, height: 1080 }]) {
     await page.setViewportSize(viewport);
@@ -134,12 +129,12 @@ test('aiming, menus and fullscreen preserve the game layout at desktop sizes', a
   expect(errors).toEqual([]);
 });
 
-test('a newer save is retained while an older build remains playable', async ({ page }) => {
+test('an unsupported save starts fresh and remains playable', async ({ page }) => {
   const raw = JSON.stringify({ version: 99, futureProgress: 'Do not overwrite' });
   await page.addInitScript(({ key, raw }) => localStorage.setItem(key, raw), { key, raw });
   await page.goto('./');
-  await expect(page.locator('#save-status')).toContainText('newer save');
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.locator('#save-status')).toContainText('could not be read');
+  await page.getByRole('button', { name: 'Play Campaign', exact: true }).click();
   await expect(page.locator('#overlay')).toBeHidden();
-  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(raw);
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).version, key)).toBe(3);
 });

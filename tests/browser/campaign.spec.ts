@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { seedCampaign } from './fixtures';
 
 const key = 'murder-she-clicked.save';
 
@@ -15,9 +16,10 @@ test('mouse-only progression, checkpoint continuation, pause, settings and high 
   await page.addInitScript(() => { Math.random = () => 0.5; });
   await page.clock.install();
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Play Campaign', exact: true })).toBeEnabled();
   await page.screenshot({ path: 'test-results/phase-3-main.png' });
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.getByRole('button', { name: 'Play Campaign', exact: true }).click();
+  const arenaDuringPlay = await page.locator('#arena').boundingBox();
   await expect(page.locator('#weapon-shotgun')).toBeDisabled();
   await expect(page.locator('#weapon-machinegun')).toBeDisabled();
   for (let walker = 0; walker < 4; walker++) {
@@ -28,6 +30,9 @@ test('mouse-only progression, checkpoint continuation, pause, settings and high 
     await page.mouse.click(aim.x, aim.y);
     if (walker === 0) {
       await page.getByRole('button', { name: 'Pause', exact: true }).click();
+      await expect(page.locator('#weapons')).toBeVisible();
+      await expect(page.locator('#weapons')).toHaveAttribute('inert', '');
+      expect(await page.locator('#arena').boundingBox()).toEqual(arenaDuringPlay);
       const ammo = await page.locator('#ammo').textContent();
       const remaining = await page.locator('#remaining').textContent();
       const pausedFrame = await page.locator('#arena').screenshot();
@@ -45,6 +50,9 @@ test('mouse-only progression, checkpoint continuation, pause, settings and high 
   }
   await expect(page.locator('#panel-title')).toHaveText('Shotgun unlocked!');
   await expect(page.getByRole('button', { name: 'Start Wave 2', exact: true })).toBeVisible();
+  await expect(page.locator('#weapons')).toBeVisible();
+  await expect(page.locator('#weapons')).toHaveAttribute('inert', '');
+  expect(await page.locator('#arena').boundingBox()).toEqual(arenaDuringPlay);
   await page.clock.runFor(15_000);
   await expect(page.getByRole('button', { name: 'Start Wave 2', exact: true })).toBeVisible();
   await expect(page.locator('#score')).toHaveText('400');
@@ -53,17 +61,19 @@ test('mouse-only progression, checkpoint continuation, pause, settings and high 
   expect(checkpoint).toMatchObject({ completedWaves: 1, score: 400, kills: 4, health: 100 });
   await page.getByRole('button', { name: 'Start Wave 2', exact: true }).click();
   await expect(page.locator('#wave-display')).toHaveText('WAVE 2 / 5');
+  await expect(page.locator('#weapons')).not.toHaveAttribute('inert', '');
+  expect(await page.locator('#arena').boundingBox()).toEqual(arenaDuringPlay);
   await expect(page.locator('#weapon-shotgun')).toBeEnabled();
   await expect(page.locator('#weapon-machinegun')).toBeDisabled();
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Continue Campaign', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'New Game', exact: true }).click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).checkpoint, key)).toEqual(checkpoint);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByLabel('Mute sound')).toBeChecked();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue Campaign', exact: true }).click();
   await expect(page.locator('#wave-display')).toHaveText('WAVE 2 / 5');
   await expect(page.locator('#score')).toHaveText('400');
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -95,17 +105,11 @@ test('mouse-only progression, checkpoint continuation, pause, settings and high 
 test('a saved final wave can be played through the boss to a persistent victory', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.addInitScript(() => {
-    Math.random = () => 0.5;
-    if (!localStorage.getItem('murder-she-clicked.save')) localStorage.setItem('murder-she-clicked.save', JSON.stringify({
-      version: 1, settings: { mute: true, shake: false }, highScores: [],
-      checkpoint: { completedWaves: 4, health: 100, score: 5000, kills: 27, elapsed: 80 },
-    }));
-  });
+  await seedCampaign(page, { completedWaves: 4, score: 5000, kills: 27, elapsed: 80 }, { mute: true });
   await page.clock.install();
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Continue Campaign', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Continue Campaign', exact: true }).click();
   await page.getByRole('button', { name: 'Machine gun', exact: false }).click();
   await page.clock.runFor(200);
   const aim = await point(page, 640, 320);
@@ -132,7 +136,7 @@ test('a saved final wave can be played through the boss to a persistent victory'
   expect(save.checkpoint.completedWaves).toBe(5);
   expect(save.highScores[0].victory).toBe(true);
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Play Again', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Play Campaign', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'High Scores', exact: true }).click();
   await expect(page.locator('#score-list')).toContainText('Victory');
   expect(errors).toEqual([]);
@@ -141,17 +145,17 @@ test('a saved final wave can be played through the boss to a persistent victory'
 test('corrupted or inaccessible storage never prevents starting a campaign', async ({ page }) => {
   await page.addInitScript(() => { try { localStorage.setItem('murder-she-clicked.save', 'invalid'); } catch { /* Storage denial is intentional in this test. */ } });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Play Campaign', exact: true })).toBeEnabled();
   await expect(page.locator('#save-status')).toContainText('could not be read');
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.getByRole('button', { name: 'Play Campaign', exact: true }).click();
   await expect(page.locator('#overlay')).toBeHidden();
   await page.addInitScript(() => {
     Storage.prototype.getItem = () => { throw new Error('Storage disabled'); };
     Storage.prototype.setItem = () => { throw new Error('Storage disabled'); };
   });
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Play Campaign', exact: true })).toBeEnabled();
   await expect(page.locator('#save-status')).toContainText('Saving is unavailable');
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.getByRole('button', { name: 'Play Campaign', exact: true }).click();
   await expect(page.locator('#overlay')).toBeHidden();
 });

@@ -5,6 +5,7 @@ import type { Gore } from './settings';
 
 export class CombatEffects {
   private objects = new Set<Phaser.GameObjects.GameObject>();
+  private splats: Phaser.GameObjects.GameObject[] = [];
   shakeEnabled = false;
   gore: Gore = 'full';
 
@@ -38,6 +39,11 @@ export class CombatEffects {
     if (this.gore === 'off') return;
     const p = projectEnemy(enemy);
     const center = enemyCenter(enemy);
+    if (killed) {
+      const stain = this.scene.add.ellipse(center.x, p.y - 3, (38 + enemy.id % 15) * p.scale, 12 * p.scale, 0x633036, 0.65).setDepth(-5);
+      this.splats.push(stain);
+      while (this.splats.length > 36) this.splats.shift()!.destroy();
+    }
     const count = this.gore === 'low' ? (killed ? 4 : 2) : (killed ? 12 : 6);
     for (let i = 0; i < count; i++) {
       const angle = i * 2.399;
@@ -51,6 +57,14 @@ export class CombatEffects {
   }
 
   death(enemy: Enemy, sprite: Phaser.GameObjects.Image) {
+    if (this.gore === 'full') {
+      const p = projectEnemy(enemy); const center = enemyCenter(enemy);
+      for (const side of [-1, 1]) {
+        const fragment = this.track(this.scene.add.ellipse(center.x + side * 20 * p.scale, center.y, 13 * p.scale, 27 * p.scale, ENEMIES[enemy.type].color).setDepth(500));
+        this.scene.tweens.add({ targets: fragment, x: center.x + side * 65 * p.scale, y: p.y + 12,
+          angle: side * 160, alpha: 0, duration: 520, ease: 'Quad.Out', onComplete: () => fragment.destroy() });
+      }
+    }
     this.track(sprite);
     this.scene.tweens.killTweensOf(sprite);
     this.scene.tweens.add({ targets: sprite, y: sprite.y + 35 * sprite.scaleY,
@@ -58,16 +72,29 @@ export class CombatEffects {
       alpha: 0, duration: 360, ease: 'Quad.In', onComplete: () => sprite.destroy() });
   }
 
-  explosion(enemy: Enemy) {
-    const p = projectEnemy(enemy);
-    const center = enemyCenter(enemy);
-    const ring = this.track(this.scene.add.circle(center.x, center.y, 12, 0xd2ad55, 0.15)
+  blast(x: number, y: number, radius: number) {
+    const ring = this.track(this.scene.add.circle(x, y, 12, 0xd2ad55, 0.15)
       .setStrokeStyle(4, 0xe2bb69, 0.8).setDepth(500));
-    const radius = ENEMIES[enemy.type].explosion!.radius * p.scale;
     this.scene.tweens.add({ targets: ring, scale: radius / 12, alpha: 0, duration: 300,
       ease: 'Quad.Out', onComplete: () => ring.destroy() });
     if (this.shakeEnabled) this.scene.cameras.main.shake(160, 0.004);
   }
+
+  rocket(x: number, y: number) {
+    const projectile = this.track(this.scene.add.ellipse(646, 600, 10, 25, 0xe6c081).setDepth(2000));
+    projectile.rotation = Math.atan2(y - 600, x - 646) + Math.PI / 2;
+    this.scene.tweens.add({ targets: projectile, x, y, alpha: 0, duration: 120, onComplete: () => projectile.destroy() });
+  }
+
+  debris(x: number, y: number) {
+    for (let i = 0; i < 8; i++) {
+      const piece = this.track(this.scene.add.rectangle(x, y - 30, 5 + i % 3 * 3, 6, i % 2 ? 0x8d7955 : 0x78877a).setDepth(200));
+      this.scene.tweens.add({ targets: piece, x: x + Math.cos(i * 2.4) * (35 + i * 6), y: y + 8,
+        angle: i * 71, alpha: 0, duration: 450 + i * 40, onComplete: () => piece.destroy() });
+    }
+  }
+
+  clearBlood() { this.splats.forEach(stain => stain.destroy()); this.splats = []; }
 
   hurt() {
     const border = this.track(this.scene.add.graphics().setDepth(2000));
@@ -81,6 +108,7 @@ export class CombatEffects {
       object.destroy();
     }
     this.objects.clear();
+    this.clearBlood();
     this.scene.cameras.main?.shakeEffect.reset();
   }
 }

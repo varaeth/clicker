@@ -23,7 +23,6 @@ h2 { font-size: clamp(26px, 4.6vw, 54px); line-height: 1.02; letter-spacing: -1.
 button { min-height: 52px; min-width: 220px; padding: 14px 26px; border: 1px solid #f7d78a; border-radius: 3px; color: #19211e; background: #e5c371; font-size: 18px; font-weight: bold; cursor: pointer; margin: 10px 0; }
 button:hover { background: #f6d78e; }
 button:focus-visible { outline: 3px solid white; outline-offset: 4px; }
-button span { margin-left: 50px; }
 .panel .small { font-size: 11px; color: #aab9a8; }
 #combat-info { position: absolute; bottom: 4%; left: 4%; right: 4%; display: flex; justify-content: space-between; font-size: clamp(9px, 1.1vw, 12px); letter-spacing: 1px; pointer-events: none; color: #bfcbb7; }
 #combat-info b { color: #e5c371; font-size: 20px; padding-left: 12px; }
@@ -34,6 +33,7 @@ button span { margin-left: 50px; }
 #reload-fill { height: 100%; background: #c6b775; }
 #target-info { color: #ead9a8; font-size: 13px; margin-top: 5px; text-shadow: 0 1px 3px black; }
 #weapons { display: flex; gap: 10px; }
+#weapons[inert] { opacity: 0.65; }
 #weapons button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; min-height: 58px; margin: 0; padding: 10px; background: #1e302d; color: #c4ccbf; border-color: #5a6e5d; font-size: 15px; }
 #weapons button[aria-pressed="true"] { background: #e5c371; color: #19211e; border-color: #f7d78a; box-shadow: inset 0 -3px #92743c; }
 #weapons button:hover { border-color: #f7d78a; }
@@ -45,6 +45,26 @@ button span { margin-left: 50px; }
 #screen-actions { display: flex; flex-shrink: 0; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 15px; }
 #screen-actions button { margin: 0; min-width: 200px; font-size: 16px; }
 #screen-actions .secondary { background: #243932; color: #e6e8d5; border-color: #8c9b79; }
+#mode-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+#mode-choices.level-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#mode-choices .mode-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 170px; margin: 0; padding: 20px; text-align: left; background: #223b36e8; color: #e9eadb; border-color: #778b73; }
+#mode-choices .mode-card:first-child { background: #34483de8; border-color: #d4ba7e; }
+#mode-choices .mode-card:hover:not(:disabled) { background: #3c5146; border-color: #edcf8b; }
+#mode-choices .mode-card:disabled { opacity: 0.45; cursor: default; }
+.mode-title { font-size: 25px; line-height: 1.1; letter-spacing: -0.5px; }
+.mode-description { font-size: 13px; font-weight: normal; line-height: 1.5; color: #c1cbbc; }
+.mode-go { margin-top: auto; padding-top: 8px; color: #ecd090; font-size: 14px; }
+.level-choices .mode-title { font-size: 20px; }
+#overlay.mode-menu .panel { max-width: 800px; padding: 22px; }
+#overlay.mode-menu h2 { margin: 8px 0; font-size: clamp(26px, 3.2vw, 38px); }
+#panel-copy:empty { display: none; }
+#overlay.mode-menu #screen-actions { gap: 4px; margin-top: 12px; }
+#overlay.mode-menu #screen-actions button { min-width: 0; min-height: 44px; padding: 8px 12px; background: transparent; border-color: transparent; color: #c9d1bd; font-size: 13px; }
+#overlay.mode-menu #screen-actions button:hover { color: #f1d995; border-color: #7c8e75; }
+#lifetime-stats { display: grid; grid-template-columns: 1fr auto; gap: 6px 22px; width: min(460px, 100%); margin: 8px auto; text-align: left; font-size: 14px; }
+#lifetime-stats dt { color: #c1ccba; }
+#lifetime-stats dd { margin: 0; text-align: right; color: #ecd090; font-variant-numeric: tabular-nums; }
+#location { display: block; margin-bottom: 5px; color: #e6cd91; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
 #settings-form { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; overflow-y: auto; min-height: 70px; }
 #settings-form label { display: flex; align-items: center; min-height: 44px; gap: 9px; cursor: pointer; }
 #settings-form input { width: 22px; height: 22px; accent-color: #e5c371; }
@@ -65,18 +85,20 @@ button span { margin-left: 50px; }
 #settings-form::-webkit-scrollbar-track { background: #243932; }
 #settings-form::-webkit-scrollbar-thumb { background: #e5c371; border-radius: 4px; }
 #settings-form p { width: 100%; font-size: 12px; margin: 0; }
-#score-list { padding: 0; list-style: none; font-size: 14px; line-height: 2; color: #d0d8c6; }
+#score-list { padding: 0; list-style: none; font-size: 14px; line-height: 2; color: #d0d8c6; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 #pause { position: absolute; right: 4%; bottom: 11%; min-width: 90px; min-height: 44px; margin: 0; padding: 8px 16px; background: #1b3029; color: #ead8a1; border-color: #7d906f; font-size: 14px; }
 .wave-info { text-align: center; font-size: 12px; }
 #target-info { display: block; }
 #remaining { display: block; color: #c6cfba; }
-#boss { position: absolute; top: 18%; left: 30%; width: 40%; text-align: center; pointer-events: none; }
+#boss { position: absolute; top: 22%; left: 30%; width: 40%; text-align: center; pointer-events: none; }
 #boss-label { font-size: 11px; letter-spacing: 1px; color: #e9c6da; text-shadow: 0 2px 2px #000; }
 #boss > div { height: 6px; background: #2a2730; margin-top: 6px; }
 #boss-fill { height: 100%; background: #bb7b9c; }
 #weapons button:disabled { opacity: 0.5; cursor: default; }
 @media (max-width: 650px) { #screen-actions button { min-width: 130px; min-height: 40px; font-size: 12px; } #screen-actions { margin-top: 8px; gap: 5px; } #panel-copy { margin: 6px auto; } #pause { min-width: 66px; font-size: 12px; bottom: 13%; padding: 5px; } .wave-info, #boss-label { font-size: 9px; } #settings-form { padding: 0; gap: 2px 12px; } #settings-form label { font-size: 12px; } }
 @media (max-width: 650px) { #weapons { gap: 5px; } #weapons button { gap: 4px; flex-wrap: wrap; font-size: 12px; } #weapons svg { width: 28px; } #reload-status { font-size: 9px; } #target-info { font-size: 10px; } }
+@media (max-width: 950px) { #weapons button { gap: 6px; padding: 8px; font-size: 13px; } #weapons svg { width: 30px; height: 22px; } #weapons small { font-size: 10px; } #mode-choices .mode-card { padding: 15px; min-height: 158px; } .mode-title { font-size: 22px; } }
+@media (max-width: 650px) { #mode-choices { gap: 8px; } .mode-description { font-size: 11px; } .mode-title, .level-choices .mode-title { font-size: 18px; } #mode-choices .mode-card { min-height: 140px; padding: 10px; } }
 [hidden] { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
 @media (max-width: 650px) { .panel .eyebrow, .panel .small { display: none; } h2 { margin: 4px 0 8px; } .panel p { margin: 6px 0; } button { min-height: 44px; padding: 10px 20px; margin: 5px 0; } }

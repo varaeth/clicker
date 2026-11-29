@@ -226,12 +226,7 @@ The interface must be designed for a player with limited computer literacy.
 
 ### Main menu
 
-Provide large, clearly labelled buttons:
-
-- Play / Continue
-- New Game
-- High Scores
-- Settings
+Make two large mode choices the focus: Campaign (Play / Continue) and Endless Survival. Keep Choose level, New Game, High Scores, Statistics and Settings in a secondary row below the modes.
 
 Display New Game only when appropriate. Confirm before overwriting existing campaign progress.
 
@@ -378,6 +373,8 @@ Use LocalStorage to store:
 - Lifetime gameplay statistics.
 
 Use a versioned save schema to support future updates.
+
+Only the current schema is supported. Do not add save migrations or backwards-compatibility layers unless explicitly requested. Unsupported or invalid saves start fresh safely.
 
 Handle missing, invalid or outdated save data gracefully.
 
@@ -535,29 +532,35 @@ Implement:
 - [x] Difficulty settings.
 - [x] Audio settings.
 - [x] Responsive layout testing.
-- [x] Save migration and recovery testing.
+- [x] Save validation and recovery testing.
 - [x] Cross-browser testing.
 - [ ] Real-player usability testing.
 
 **Acceptance criteria:** The intended player can independently open, play, pause, restart and resume the game without assistance.
 
-**Phase 4 code delivered locally, 29 November 2026:** Added whole-game fullscreen with mouse-operated exit, explicit resume after focus/visibility loss, per-wave Easy/Normal/Hard balance, master/effects/music preferences, blood intensity, and compact Gameplay/Audio settings views. Music volume is retained for future tracks; no background music has been added. Version 1 saves migrate to version 2 without losing checkpoints or scores; newer-version saves are protected from overwrite, and storage failures remain non-blocking. Phaser uses its Canvas renderer for generated 2D graphics and efficient software rendering. Build-generated PCM WAV files provide a Phaser HTML audio fallback for browsers without Web Audio. Relative production assets and the local test server are validated under `/clicker/`. ESLint, an npm lockfile and a minimal-permission GitHub Pages workflow are supplied; `npm ci` and a clean local production build were verified. Validation includes 51 unit tests and Chromium/Firefox/WebKit browser projects, with responsive settings/aiming checks at 800×600, 1280×900 and 1920×1080 and native fullscreen tests in all three engines. Settings/fullscreen screenshots were visually reviewed.
+**Phase 4 code delivered locally, 29 November 2026:** Added whole-game fullscreen with mouse-operated exit, explicit resume after focus/visibility loss, per-wave Easy/Normal/Hard balance, master/effects/music preferences, blood intensity, and compact Gameplay/Audio settings views. Music volume is retained for future tracks; no background music has been added. Storage failures remain non-blocking. The earlier migration support was removed in Phase 5 at the user's request. Phaser uses its Canvas renderer for generated 2D graphics and efficient software rendering. Build-generated PCM WAV files provide a Phaser HTML audio fallback for browsers without Web Audio. Relative production assets and the local test server are validated under `/clicker/`. ESLint, an npm lockfile and a minimal-permission GitHub Pages workflow are supplied; `npm ci` and a clean local production build were verified. Validation includes 51 unit tests and Chromium/Firefox/WebKit browser projects, with responsive settings/aiming checks at 800×600, 1280×900 and 1920×1080 and native fullscreen tests in all three engines. Settings/fullscreen screenshots were visually reviewed.
 
-**Intentionally unperformed:** The user requested code only and prohibited credential-based remote access. No repository push, Pages configuration, remote workflow execution or publication was performed. GitHub Pages deployment therefore remains unchecked. Real-player usability testing also remains unchecked; see USABILITY_TEST.md for the manual acceptance session. Phase 5 remains deferred.
+**Intentionally unperformed:** The user requested code only and prohibited credential-based remote access. No repository push, Pages configuration, remote workflow execution or publication was performed. GitHub Pages deployment therefore remains unchecked. Real-player usability testing also remains unchecked; see USABILITY_TEST.md for the manual acceptance session. Phase 5 implementation is recorded below.
 
 ### Phase 5 — Content expansion
 
 Only begin after validating the previous phases.
 
-- [ ] Final graveyard artwork.
-- [ ] Additional enemy artwork.
-- [ ] Rocket launcher.
-- [ ] Additional levels.
-- [ ] Environmental destruction.
-- [ ] Additional bosses.
-- [ ] Endless survival mode.
-- [ ] Lifetime statistics.
-- [ ] Further combat effects.
+- [x] Final graveyard artwork.
+- [x] Additional enemy artwork.
+- [x] Rocket launcher.
+- [x] Additional levels.
+- [x] Environmental destruction.
+- [x] Additional bosses.
+- [x] Endless survival mode.
+- [x] Lifetime statistics.
+- [x] Further combat effects.
+
+**Phase 5 implementation, 29 November 2026:** Campaign and Endless Survival are the two primary menu cards; level selection, New Game, scores, statistics and settings are secondary. Original canvas-painted scenery and higher-resolution enemy artwork replace the initial placeholders without external asset downloads. Three five-wave locations are available in sequence: Graveyard, Abandoned Farmhouse and Forsaken Hospital, with the Abomination, Harvester and Matron bosses. The rocket launcher unlocks after graveyard wave 4; later locations and Survival begin with all four weapons. Explosive barrels and destructible barricades support bounded chain reactions and debris. Blood intensity controls persistent stains and stylised fragments; multikills and rocket trails add feedback without covering targets.
+
+Survival uses endlessly generated, increasingly difficult waves with bounded rosters/population, boss waves and rotating environments. Wave breaks remain untimed. Survival scores are separate from campaign scores and never replace the campaign checkpoint. Lifetime statistics track actual shots/hits, kills, deaths, cleared waves, victories, survival records, destruction and active play time. Only the current save schema is accepted; save migrations and legacy compatibility code were removed at the user's request. Storage failures still allow play. The concise README remains focused on local setup. Real-player balance/usability acceptance remains a manual follow-up in USABILITY_TEST.md.
+
+**Phase 5 validation:** ESLint, strict TypeScript, 61 unit tests and the production build passed. The full 39-case Chromium/Firefox/WebKit browser suite passed; all six focused expansion cases were then rerun successfully after correcting destructible-object hit feedback and accuracy. Final visual checks in all three engines confirmed the mode menu, a full score list with Back visible at 800×600, and hospital HUD contrast. No credentials, repository pushes or remote deployment actions were used. The first three planned environments are implemented; ruined city, laboratory and Hell remain future content. Human balance and usability testing remains pending.
 
 ## 15. Testing requirements
 
@@ -571,7 +574,7 @@ Unit test independent gameplay logic, particularly:
 - Wave completion.
 - Weapon unlock conditions.
 - Score calculation.
-- Save serialisation and migration.
+- Save serialisation, validation and recovery.
 
 Manually verify:
 

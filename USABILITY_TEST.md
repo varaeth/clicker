@@ -4,7 +4,7 @@
 
 Start the local production preview with `npm run build` and `npm run preview`, or use the live URL after a separate deployment. Give the intended player a browser bookmark/desktop shortcut. Ask them to try these tasks using only the mouse, without explaining the interface first.
 
-- [ ] Open the game from the shortcut and click Play independently.
+- [ ] Open the game and identify Campaign and Endless Survival as the primary choices; click Play Campaign independently.
 - [ ] Recognise approaching enemies, aim, shoot and understand the health display.
 - [ ] Clear wave 1, recognise the shotgun unlock and start the next wave without feeling rushed.
 - [ ] Select the shotgun and, after wave 2, hold the mouse button to use the machine gun.
@@ -13,9 +13,13 @@ Start the local production preview with `npm run build` and `npm run preview`, o
 - [ ] Enter fullscreen and leave it using the on-screen button; aim correctly in both views.
 - [ ] Switch to another browser tab/window during combat. Return and confirm that the game waits for Resume.
 - [ ] Die, read the results and use Play Again to retry the saved wave.
-- [ ] Refresh/reopen the same website and use Continue; understand that the unfinished wave restarts.
+- [ ] Refresh/reopen the same website and use Continue Campaign; understand that the unfinished wave restarts.
 - [ ] Open New Game, then Cancel, and confirm the saved campaign remains available.
 - [ ] Read High Scores and return to the main menu independently.
+- [ ] Start Survival, use all four weapons and confirm that returning to Campaign keeps the campaign checkpoint.
+- [ ] Use the rocket launcher, recognise automatic reloading and blow up a barrel near enemies.
+- [ ] Complete the graveyard, find the unlocked farmhouse and recognise the new boss and environment.
+- [ ] Find the secondary Statistics screen and return to the mode choices.
 
 Record observations before changing the UI:
 

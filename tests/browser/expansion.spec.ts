@@ -1,0 +1,105 @@
+import { expect, test, type Page } from '@playwright/test';
+import { defaultSave } from '../../src/game/SaveManager';
+import { freshCheckpoint } from '../../src/game/Campaign';
+import { seedCampaign } from './fixtures';
+
+const key = 'murder-she-clicked.save';
+async function point(page: Page, x: number, y: number) {
+  const canvas = await page.locator('canvas').boundingBox();
+  if (!canvas) throw new Error('Canvas missing');
+  return { x: canvas.x + x / 1280 * canvas.width, y: canvas.y + y / 720 * canvas.height };
+}
+
+test('mode choices, destruction and survival records preserve the campaign checkpoint', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await seedCampaign(page, { completedWaves: 2, score: 1000, kills: 10 }, { mute: true });
+  await page.clock.install();
+  await page.goto('./');
+  await expect(page.locator('#mode-choices .mode-card')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Continue Campaign', exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('mode-menu.png') });
+  await page.getByRole('button', { name: 'Choose level', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Locked · Abandoned Farmhouse', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  const checkpoint = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).checkpoint, key);
+  await page.getByRole('button', { name: 'Play Survival', exact: true }).click();
+  await expect(page.locator('#wave-display')).toHaveText('WAVE 1');
+  await expect(page.locator('#location')).toContainText('SURVIVAL');
+  await expect(page.getByRole('button', { name: 'Rocket launcher', exact: true })).toBeEnabled();
+  const barrel = await point(page, 330, 440);
+  await page.mouse.click(barrel.x, barrel.y);
+  await expect(page.locator('#shot-status')).toHaveText('Barrel hit');
+  await page.clock.runFor(250);
+  await page.mouse.click(barrel.x, barrel.y);
+  await expect(page.locator('#shot-status')).toContainText('destroyed');
+  await page.clock.runFor(50);
+  await page.screenshot({ path: info.outputPath('destroyed-barrel.png') });
+  await page.getByRole('button', { name: 'Rocket launcher', exact: true }).click();
+  await page.clock.runFor(200);
+  const sky = await point(page, 250, 120);
+  await page.mouse.click(sky.x, sky.y);
+  await expect(page.locator('#ammo')).toHaveText('ROCKET LAUNCHER  0 / 1');
+  await page.clock.runFor(2300);
+  await expect(page.locator('#ammo')).toHaveText('ROCKET LAUNCHER  1 / 1');
+  await page.clock.runFor(30_000);
+  await expect(page.getByRole('button', { name: 'Play Again', exact: true })).toBeVisible();
+  const save = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), key);
+  expect(save.checkpoint).toEqual(checkpoint);
+  expect(save.highScores.some((score: { mode: string }) => score.mode === 'survival')).toBe(true);
+  expect(save.stats).toMatchObject({ deaths: 1, bestSurvivalWave: 1, hits: 2 });
+  expect(save.stats.propsDestroyed).toBeGreaterThanOrEqual(1);
+  expect(save.stats.shots).toBe(3);
+  await page.getByRole('button', { name: 'Play Again', exact: true }).click();
+  await expect(page.locator('#wave-display')).toHaveText('WAVE 1');
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await page.getByRole('button', { name: 'Return to Main Menu', exact: true }).click();
+  await page.getByRole('button', { name: 'Statistics', exact: true }).click();
+  await expect(page.locator('#lifetime-stats')).toContainText('Props destroyed');
+  await page.screenshot({ path: info.outputPath('lifetime-statistics.png') });
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue Campaign', exact: true }).click();
+  await expect(page.locator('#wave-display')).toHaveText('WAVE 3 / 5');
+  await expect(page.locator('#score')).toHaveText('1,000');
+  expect(errors).toEqual([]);
+});
+
+test('expanded locations render, a new boss can be defeated, and changing campaigns requires confirmation', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const save = defaultSave();
+  save.unlockedLevels = ['graveyard', 'farmhouse', 'hospital'];
+  save.settings.mute = true; save.settings.difficulty = 'easy';
+  save.checkpoint = { ...freshCheckpoint('hospital'), completedWaves: 4, score: 5000, kills: 20 };
+  await page.addInitScript(save => { Math.random = () => 0.5; localStorage.setItem('murder-she-clicked.save', JSON.stringify(save)); }, save);
+  await page.clock.install();
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Continue Campaign', exact: true }).click();
+  await expect(page.locator('#location')).toHaveText('Forsaken Hospital');
+  await page.getByRole('button', { name: 'Rocket launcher', exact: true }).click();
+  await page.clock.runFor(5000);
+  await expect(page.locator('#boss')).toBeVisible();
+  await expect(page.locator('#boss-label')).toContainText('THE MATRON');
+  await page.screenshot({ path: info.outputPath('hospital-matron.png') });
+  const aim = await point(page, 640, 300);
+  for (let tick = 0; tick < 70 && !(await page.locator('#overlay').isVisible()); tick++) {
+    await page.mouse.click(aim.x, aim.y);
+    await page.clock.runFor(400);
+  }
+  await expect(page.locator('#panel-title')).toHaveText('The ward is quiet.');
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).stats.campaignWins, key)).toBe(1);
+  await page.getByRole('button', { name: 'Main Menu', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose level', exact: true }).click();
+  await page.screenshot({ path: info.outputPath('level-selection.png') });
+  await page.getByRole('button', { name: 'Play Abandoned Farmhouse', exact: true }).click();
+  await expect(page.locator('#location')).toHaveText('Abandoned Farmhouse');
+  await page.screenshot({ path: info.outputPath('farmhouse.png') });
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await page.getByRole('button', { name: 'Return to Main Menu', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose level', exact: true }).click();
+  await page.getByRole('button', { name: 'Play Graveyard', exact: true }).click();
+  await expect(page.locator('#panel-title')).toHaveText('Start a different campaign?');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).checkpoint.levelId, key)).toBe('farmhouse');
+  expect(errors).toEqual([]);
+});

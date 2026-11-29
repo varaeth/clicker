@@ -1,10 +1,12 @@
-export type EnemyType = 'walker' | 'runner' | 'armoured' | 'bloated' | 'brute' | 'abomination';
-export type WeaponId = 'pistol' | 'shotgun' | 'machinegun';
+export type EnemyType = 'walker' | 'runner' | 'armoured' | 'bloated' | 'brute' | 'abomination' | 'harvester' | 'matron';
+export type WeaponId = 'pistol' | 'shotgun' | 'machinegun' | 'rocket';
+export type LevelId = 'graveyard' | 'farmhouse' | 'hospital';
+export type GameMode = 'campaign' | 'survival';
 
 export interface EnemyDefinition {
   name: string; maxHealth: number; approachSpeed: number; attackDamage: number;
   attackInterval: number; score: number; size: number; color: number;
-  hitbox: { width: number; height: number }; explosion?: { radius: number; damage: number };
+  hitbox: { width: number; height: number }; explosion?: { radius: number; damage: number }; boss?: boolean;
 }
 
 export const ENEMIES: Record<EnemyType, EnemyDefinition> = {
@@ -20,12 +22,17 @@ export const ENEMIES: Record<EnemyType, EnemyDefinition> = {
   brute: { name: 'Brute', maxHealth: 15, approachSpeed: 0.055, attackDamage: 22,
     attackInterval: 1.8, score: 500, size: 1.35, color: 0xb28b8b, hitbox: { width: 120, height: 176 } },
   abomination: { name: 'Abomination', maxHealth: 40, approachSpeed: 0.045, attackDamage: 25,
-    attackInterval: 1.6, score: 1500, size: 1.65, color: 0xb997c2, hitbox: { width: 120, height: 176 } },
+    attackInterval: 1.6, score: 1500, size: 1.65, color: 0xb997c2, hitbox: { width: 120, height: 176 }, boss: true },
+  harvester: { name: 'The Harvester', maxHealth: 65, approachSpeed: 0.055, attackDamage: 26,
+    attackInterval: 1.6, score: 2200, size: 1.65, color: 0xc4a36b, hitbox: { width: 120, height: 176 }, boss: true },
+  matron: { name: 'The Matron', maxHealth: 80, approachSpeed: 0.05, attackDamage: 30,
+    attackInterval: 1.8, score: 3000, size: 1.65, color: 0xa5cbbf, hitbox: { width: 120, height: 176 }, boss: true },
 };
 
 export interface WeaponDefinition {
   name: string; damage: number; cooldown: number; magazine: number; reload: number;
   automatic: boolean; pellets: readonly number[]; shake: number;
+  explosion?: { radius: number; damage: number };
 }
 
 export const WEAPONS: Record<WeaponId, WeaponDefinition> = {
@@ -35,6 +42,8 @@ export const WEAPONS: Record<WeaponId, WeaponDefinition> = {
     automatic: false, pellets: [-60, -30, 0, 30, 60], shake: 0.003 },
   machinegun: { name: 'Machine gun', damage: 1, cooldown: 0.095, magazine: 30, reload: 1.5,
     automatic: true, pellets: [0], shake: 0.0008 },
+  rocket: { name: 'Rocket launcher', damage: 12, cooldown: 0.85, magazine: 1, reload: 2.2,
+    automatic: false, pellets: [0], shake: 0.005, explosion: { radius: 190, damage: 12 } },
 };
 
 // Default combat simulation roster; the playable campaign uses WAVES below.
@@ -60,7 +69,8 @@ export const WAVES: readonly WaveDefinition[] = [
     spawnInterval: 1.3, maxEnemies: 6, speed: 1.2, attack: 1.15 },
 ];
 
-export function unlockedWeapons(completedWaves: number): WeaponId[] {
-  return completedWaves >= 2 ? ['pistol', 'shotgun', 'machinegun']
+export function unlockedWeapons(completedWaves: number, level: LevelId = 'graveyard'): WeaponId[] {
+  return level !== 'graveyard' || completedWaves >= 4 ? ['pistol', 'shotgun', 'machinegun', 'rocket']
+    : completedWaves >= 2 ? ['pistol', 'shotgun', 'machinegun']
     : completedWaves >= 1 ? ['pistol', 'shotgun'] : ['pistol'];
 }
