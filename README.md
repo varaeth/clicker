@@ -75,6 +75,8 @@ npm run test:browser
 
 Once the browsers are installed, `npm run validate` (or `pnpm validate`) runs linting, unit tests, strict TypeScript checks, the production build and all three browser projects. Playwright starts and stops a preview server on port 4173 under **`/clicker/`**, checking repository-subpath asset loading; leave that port free. Browser tests require a current production build. For a single engine, use `npm run test:browser -- --project=chromium` (or `firefox` / `webkit`).
 
+Headless Linux audio tests need a running audio server, such as PulseAudio or PipeWire with PulseAudio compatibility. The GitHub workflow installs and starts PulseAudio with a virtual output, so Firefox can start its native audio context without physical speakers. The audio test uses the real browser clock and waits for actual generated playback; gameplay timing tests use a simulated clock. Failed runs upload `test-results/`, including traces and a native-audio status attachment, as the `browser-test-results` artifact for seven days.
+
 To test with an installed Edge browser instead of downloading Chromium, in PowerShell:
 
 ```powershell
@@ -96,7 +98,7 @@ Phase 4 validation is dated 29 November 2026:
 - Strict TypeScript check passed.
 - 51 Vitest tests cover combat, full campaign completion, difficulty modifiers and hitboxes, combined audio levels, generated PCM/WAV correctness, v1→v2 migration, future-save protection, invalid settings/saves, high scores and storage failures.
 - Vite production build passed.
-- Nine Playwright tests run per browser engine (Chromium, Firefox, WebKit). They cover the campaign, boss victory, weapon/reload/effect behavior, mouse-only play, settings and save migration, focus/visibility pause handlers, newer-save protection, subpath asset requests, and aiming/menu layout at 800×600, 1280×900 and 1920×1080. Fullscreen aiming is exercised where the engine exposes the API; unsupported/rejected requests have a windowed fallback. Focus/visibility handlers are dispatched deterministically in headless tests; real OS window/tab switching is also listed in the manual checklist.
+- Ten Playwright tests run per browser engine (Chromium, Firefox, WebKit). They cover the campaign, boss victory, weapon/reload/effect behavior, native audio playback and mute/unmute, mouse-only play, settings and save migration, focus/visibility pause handlers, newer-save protection, subpath asset requests, and aiming/menu layout at 800×600, 1280×900 and 1920×1080. Fullscreen aiming is exercised where the engine exposes the API; unsupported/rejected requests have a windowed fallback. Focus/visibility handlers are dispatched deterministically in headless tests; real OS window/tab switching is also listed in the manual checklist.
 - Browser screenshots are generated under `test-results/` and ignored by Git. Menus, wave breaks, pause, results, boss and victory frames are inspected during validation. Sound playback is verified through generated Web Audio source starts or successful HTML audio playback, including browsers without Web Audio. Perceived audio quality and campaign balance still need human playtesting.
 
 ## Deployment code (not published)
@@ -124,7 +126,7 @@ The local test suite runs the build from `/clicker/` to verify hosted-path behav
 - `src/main.ts`: Phaser Canvas renderer and responsive configuration. The generated 2D graphics need no WebGL-specific effects; Canvas avoids slow software WebGL rendering on some desktops and headless browsers.
 - `src/styles.css` and `index.html`: large Play/Play Again buttons, health/score HUD and instructions.
 - `tests/model.test.ts`, `tests/combat.test.ts`, `tests/campaign.test.ts` and `tests/save.test.ts`: deterministic combat, campaign and storage tests.
-- `tests/browser/`: production browser acceptance tests with seeded spawn lanes and a controlled browser clock; production gameplay uses random lanes and normal time.
+- `tests/browser/`: production browser acceptance tests with seeded spawn lanes and a controlled browser clock; the native audio test uses real time. Production gameplay uses random lanes and normal time.
 
 Enemy movement uses elapsed time, with long-frame catch-up capped to avoid sudden jumps. Each finite wave defines its roster, spawn interval, population cap, speed and damage multipliers. The boss varies its approach pace. A wave cannot clear while enemies remain scheduled, and the next wave never starts automatically. Particles and dying enemies are removed after short animations and the transient object count is capped. Holding fire resumes after automatic reloads, but stops on pointer release, canvas exit, window blur, visibility loss, menus or a weapon-button click. The independent Session model retains a default combat-simulation roster for isolated tests; the playable game always uses the finite campaign.
 

@@ -6,7 +6,7 @@ async function point(page: Page, x: number, y: number) {
   return { x: canvas.x + x / 1280 * canvas.width, y: canvas.y + y / 720 * canvas.height };
 }
 
-test('weapons, reloads, automatic fire, audio and mouse options work in production', async ({ page }) => {
+test('weapons, reloads, automatic fire and mouse options work in production', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => {
@@ -14,20 +14,6 @@ test('weapons, reloads, automatic fire, audio and mouse options work in producti
     localStorage.setItem('murder-she-clicked.save', JSON.stringify({ version: 1,
       settings: { mute: false, shake: false }, highScores: [],
       checkpoint: { completedWaves: 2, health: 100, score: 1000, kills: 10, elapsed: 0 } }));
-    const state = window as typeof window & { audioStarts: number };
-    state.audioStarts = 0;
-    if (typeof AudioBufferSourceNode !== 'undefined') {
-      const start = AudioBufferSourceNode.prototype.start;
-      AudioBufferSourceNode.prototype.start = function (...args: Parameters<typeof start>) {
-        if (this.buffer && this.buffer.duration > 0.05) state.audioStarts++;
-        return start.apply(this, args);
-      };
-    }
-    const play = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function () {
-      const generated = this instanceof HTMLAudioElement && this.src.includes('/generated-audio/') && !this.muted;
-      return play.call(this).then(() => { if (generated) state.audioStarts++; });
-    };
   });
   await page.clock.install();
   await page.goto('/');
@@ -48,7 +34,6 @@ test('weapons, reloads, automatic fire, audio and mouse options work in producti
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await page.clock.runFor(1200);
   await expect(page.locator('#ammo')).toHaveText('PISTOL  12 / 12');
-  expect(await page.evaluate(() => (window as typeof window & { audioStarts: number }).audioStarts)).toBeGreaterThan(0);
 
   await page.getByRole('button', { name: 'Shotgun' }).click();
   await expect(page.locator('#weapon-shotgun')).toHaveAttribute('aria-pressed', 'true');
@@ -89,10 +74,7 @@ test('weapons, reloads, automatic fire, audio and mouse options work in producti
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   const ammoBeforeMuteShot = await page.locator('#ammo').textContent();
-  const soundsBefore = await page.evaluate(() => (window as typeof window & { audioStarts: number }).audioStarts);
   await page.mouse.click(sky.x, sky.y);
-  const soundsAfter = await page.evaluate(() => (window as typeof window & { audioStarts: number }).audioStarts);
-  expect(soundsAfter).toBe(soundsBefore);
   expect(await page.locator('#ammo').textContent()).not.toBe(ammoBeforeMuteShot);
   await page.clock.runFor(100);
   await page.screenshot({ path: 'test-results/phase-2-combat.png' });
