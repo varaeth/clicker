@@ -1,15 +1,13 @@
 * { box-sizing: border-box; }
 :root { font-family: Arial, Helvetica, sans-serif; color: #e9eee5; background: #10191b; font-synthesis: none; }
-body { margin: 0; min-width: 320px; background: radial-gradient(ellipse at top, #263330 0, #10191b 65%); min-height: 100vh; }
-main { position: relative; width: min(1120px, calc(100% - 64px)); margin: 0 auto; padding: 38px 0 24px; }
-header { padding-right: 150px; }
-#display-controls { position: absolute; top: 40px; right: 0; display: flex; align-items: center; gap: 10px; z-index: 2; }
+body { margin: 0; min-width: 320px; background: #10191b; }
+#app { position: relative; width: 100%; height: 100vh; height: 100dvh; padding: 8px 12px; margin: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #10191b; }
+#display-controls { width: 100%; display: flex; flex-shrink: 0; align-items: center; justify-content: flex-end; gap: 10px; z-index: 2; }
 #fullscreen { min-width: 130px; min-height: 44px; padding: 9px 14px; margin: 0; font-size: 14px; background: #243932; color: #e6e8d5; border-color: #8c9b79; }
 #display-status { max-width: 220px; font-size: 12px; color: #e5c371; }
 .eyebrow { color: #a6b6a6; font-size: 11px; font-weight: 700; letter-spacing: 2.2px; }
-h1 { font-size: clamp(26px, 4vw, 43px); letter-spacing: -1.7px; margin: 9px 0 26px; }
-h1 span { color: #dbb760; }
 #arena { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid #5b6955; border-radius: 6px; background: #182322; box-shadow: 0 24px 80px #0005; }
+#arena, #weapons { width: min(calc(100vw - 24px), calc((100vh - 136px) * 16 / 9)); width: min(calc(100vw - 24px), calc((100dvh - 136px) * 16 / 9)); flex-shrink: 0; margin: 0; }
 #game, #game canvas { display: block; width: 100%; height: 100%; }
 #game { position: absolute; inset: 0; }
 #hud { position: absolute; top: 5%; left: 4%; right: 4%; display: flex; justify-content: space-between; pointer-events: none; }
@@ -35,14 +33,12 @@ button span { margin-left: 50px; }
 .reload-track { width: 150px; height: 3px; background: #172322; margin-top: 6px; }
 #reload-fill { height: 100%; background: #c6b775; }
 #target-info { color: #ead9a8; font-size: 13px; margin-top: 5px; text-shadow: 0 1px 3px black; }
-#weapons { display: flex; gap: 10px; margin-top: 14px; }
+#weapons { display: flex; gap: 10px; }
 #weapons button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; min-height: 58px; margin: 0; padding: 10px; background: #1e302d; color: #c4ccbf; border-color: #5a6e5d; font-size: 15px; }
 #weapons button[aria-pressed="true"] { background: #e5c371; color: #19211e; border-color: #f7d78a; box-shadow: inset 0 -3px #92743c; }
 #weapons button:hover { border-color: #f7d78a; }
 #weapons small { font-size: 11px; font-weight: normal; }
 #weapons svg { width: 44px; height: 28px; fill: currentColor; }
-.enemy-guide { color: #95a295; font-size: 11px; line-height: 1.7; margin: 6px 0 0; }
-.enemy-guide b { color: #c0cbb7; }
 .panel { display: flex; flex-direction: column; max-width: 680px; width: 100%; max-height: 100%; overflow-y: auto; }
 .panel h2 { font-size: clamp(25px, 3.6vw, 44px); }
 #panel-copy { white-space: pre-line; margin: 12px auto; max-width: 540px; }
@@ -70,7 +66,6 @@ button span { margin-left: 50px; }
 #settings-form::-webkit-scrollbar-thumb { background: #e5c371; border-radius: 4px; }
 #settings-form p { width: 100%; font-size: 12px; margin: 0; }
 #score-list { padding: 0; list-style: none; font-size: 14px; line-height: 2; color: #d0d8c6; }
-#save-status { color: #a9b6a0; font-size: 12px; min-height: 18px; margin: 14px 0 8px; }
 #pause { position: absolute; right: 4%; bottom: 11%; min-width: 90px; min-height: 44px; margin: 0; padding: 8px 16px; background: #1b3029; color: #ead8a1; border-color: #7d906f; font-size: 14px; }
 .wave-info { text-align: center; font-size: 12px; }
 #target-info { display: block; }
@@ -82,14 +77,7 @@ button span { margin-left: 50px; }
 #weapons button:disabled { opacity: 0.5; cursor: default; }
 @media (max-width: 650px) { #screen-actions button { min-width: 130px; min-height: 40px; font-size: 12px; } #screen-actions { margin-top: 8px; gap: 5px; } #panel-copy { margin: 6px auto; } #pause { min-width: 66px; font-size: 12px; bottom: 13%; padding: 5px; } .wave-info, #boss-label { font-size: 9px; } #settings-form { padding: 0; gap: 2px 12px; } #settings-form label { font-size: 12px; } }
 @media (max-width: 650px) { #weapons { gap: 5px; } #weapons button { gap: 4px; flex-wrap: wrap; font-size: 12px; } #weapons svg { width: 28px; } #reload-status { font-size: 9px; } #target-info { font-size: 10px; } }
-footer { display: flex; justify-content: space-between; margin-top: 19px; color: #95a295; font-size: 11px; letter-spacing: 1px; }
-footer i { font-style: normal; color: #ddbf76; margin: 0 8px; }
 [hidden] { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
-@media (max-width: 650px) { main { width: calc(100% - 20px); padding-top: 22px; } footer { font-size: 9px; letter-spacing: 0; } .panel .eyebrow, .panel .small { display: none; } h2 { margin: 4px 0 8px; } .panel p { margin: 6px 0; } button { min-height: 44px; padding: 10px 20px; margin: 5px 0; } }
-@media (max-width: 650px) { header { padding-right: 0; } #display-controls { position: static; justify-content: flex-end; margin: -14px 0 10px; } }
-#app:fullscreen { width: 100vw; height: 100vh; padding: 8px 12px; margin: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #10191b; }
-#app:fullscreen header, #app:fullscreen footer, #app:fullscreen .enemy-guide, #app:fullscreen #save-status { display: none; }
-#app:fullscreen #display-controls { position: static; width: 100%; flex-shrink: 0; justify-content: flex-end; margin: 0; }
-#app:fullscreen #arena, #app:fullscreen #weapons { width: min(calc(100vw - 24px), calc((100vh - 132px) * 16 / 9)); flex-shrink: 0; margin: 0; }
+@media (max-width: 650px) { .panel .eyebrow, .panel .small { display: none; } h2 { margin: 4px 0 8px; } .panel p { margin: 6px 0; } button { min-height: 44px; padding: 10px 20px; margin: 5px 0; } }
 @media (prefers-reduced-motion: reduce) { #health-fill { transition: none; } }
